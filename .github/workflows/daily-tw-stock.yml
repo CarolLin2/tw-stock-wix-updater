@@ -1,0 +1,66 @@
+name: 台股每日收盤核實與 Wix 網站自動維護
+
+on:
+  schedule:
+    - cron: '45 6 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      force_month_end_excel:
+        description: '是否強制立即測試產出當月 Excel 檔 (true/false)'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: write
+
+jobs:
+  daily-update:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tw-stock-wix-updater
+    env:
+      TZ: Asia/Taipei
+      WIX_SITE_ID: '54ca04a7-51bf-462b-98f7-cd35482cff4a'
+      FORCE_MONTH_END_EXCEL: ${{ github.event.inputs.force_month_end_excel || 'false' }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install openpyxl
+      - run: |
+          npm install
+          npx playwright install --with-deps chromium
+      - name: 1. 核實證交所交易日曆與 Yahoo 收盤行情並更新 data.json
+        run: node scripts/verify-and-build-snapshot.mjs
+      - name: 2. 發布 data.json 至 Wix 網站
+        env:
+          WIX_API_KEY: ${{ secrets.WIX_API_KEY }}
+          WIX_ACCOUNT_ID: ${{ secrets.WIX_ACCOUNT_ID }}
+        run: node scripts/publish-wix.mjs
+      - name: 3. 檢查是否為當月最後交易日並產出 Excel 帳本
+        run: python3 scripts/generate_month_excel.py
+      - name: 4. 將最新 data.json 寫回 GitHub 儲存庫留存歷史
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tw-stock-wix-updater/data/data.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update Taiwan stock data.json ($(date +%Y-%m-%d))"
+            git push
+          fi
+      - name: 5. 上傳月底 Excel 至 Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monthly-stock-excel-${{ github.run_number }}
+          path: |
+            tw-stock-wix-updater/outputs/*.xlsx
+            tw-stock-wix-updater/outputs/run-status.json
+          if-no-files-found: ignore
+          retention-days: 90
