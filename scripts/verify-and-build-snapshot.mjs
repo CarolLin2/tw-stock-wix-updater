@@ -49,10 +49,9 @@ function parseNumber(val) {
  * 回傳 { isTradingDay, holidaysSet, isMonthLastTradingDay, monthTradingDays }
  */
 async function checkTwseCalendar(todayStr) {
-  const [y, m, d] = todayStr.split('-').map(Number);
+  const [y, m] = todayStr.split('-').map(Number);
   const holidays = new Set();
 
-  // 載入本地額外休市設定（例如颱風假或已知國定假日）
   try {
     const raw = await fs.readFile(HOLIDAYS_OVERRIDE_PATH, 'utf8');
     const cfg = JSON.parse(raw);
@@ -61,8 +60,7 @@ async function checkTwseCalendar(todayStr) {
     // ignore if missing
   }
 
-  // 查詢證交所官方開休市日曆 JSON
-  const url = `https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json`;
+  const url = 'https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json';
   const res = await fetch(url, {
     headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
   });
@@ -72,26 +70,21 @@ async function checkTwseCalendar(todayStr) {
   const payload = await res.json();
   if (payload && Array.isArray(payload.data)) {
     for (const row of payload.data) {
-      // TWSE 格式通常包含日期字串如 "2026-02-16" 或 "115年02月16日" 或 "02月16日"
       const joined = row.join(' ');
-      // 若說明欄為「開始交易」或「最後交易」而非休市，需排除非休市列
       if (joined.includes('開始交易') && !joined.includes('休市') && !joined.includes('無交易')) {
         continue;
       }
       const isoMatch = joined.match(/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/);
       if (isoMatch) {
-        const hy = isoMatch[1];
-        const hm = isoMatch[2].padStart(2, '0');
-        const hd = isoMatch[3].padStart(2, '0');
-        holidays.add(`${hy}-${hm}-${hd}`);
+        holidays.add(
+          `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`
+        );
         continue;
       }
       const rocMatch = joined.match(/(\d{3})年\s*(\d{1,2})月\s*(\d{1,2})日/);
       if (rocMatch) {
         const hy = Number(rocMatch[1]) + 1911;
-        const hm = rocMatch[2].padStart(2, '0');
-        const hd = rocMatch[3].padStart(2, '0');
-        holidays.add(`${hy}-${hm}-${hd}`);
+        holidays.add(`${hy}-${rocMatch[2].padStart(2, '0')}-${rocMatch[3].padStart(2, '0')}`);
         continue;
       }
       const mdMatches = [...joined.matchAll(/(\d{1,2})月\s*(\d{1,2})日/g)];
@@ -102,9 +95,7 @@ async function checkTwseCalendar(todayStr) {
         baseYear = ty < 1911 ? ty + 1911 : ty;
       }
       for (const mm of mdMatches) {
-        const hm = mm[1].padStart(2, '0');
-        const hd = mm[2].padStart(2, '0');
-        holidays.add(`${baseYear}-${hm}-${hd}`);
+        holidays.add(`${baseYear}-${mm[1].padStart(2, '0')}-${mm[2].padStart(2, '0')}`);
       }
     }
   }
@@ -149,14 +140,6 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
   const rocY = y - 1911;
   const mm = String(m).padStart(2, '0');
   const dd = String(d).padStart(2, '0');
-  const acceptableDates = [
-    `${y}/${mm}/${dd}`,
-    `${y}-${mm}-${dd}`,
-    `${y}/${m}/${d}`,
-    `${rocY}/${mm}/${dd}`,
-    `${rocY}/${m}/${d}`,
-    `${mm}/${dd}`,
-  ];
 
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({
@@ -177,15 +160,17 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
 
   try {
     const page = await context.newPage();
+    page.setDefaultTimeout(60000);
 
-    // --- 步驟 A：讀取加權指數 idx.php（若初次缺漏自動重載並重選「日」線一次） ---
+    // --- 步驟 A：讀取加權指數 idx.php（改用 domcontentloaded 避免廣告/連線卡死 networkidle） ---
     for (let attempt = 1; attempt <= 2; attempt++) {
       await page.goto('https://tw.stock.yahoo.com/t/idx.php', {
-        waitUntil: 'networkidle',
-        timeout: 45000,
+        waitUntil: 'domcontentloaded',
+        timeout: 60000,
       });
+      await page.waitForSelector('table', { timeout: 25000 }).catch(() => {});
+      await page.waitForTimeout(2000);
 
-      // 若頁面上有「日」線切換按鈕/頁籤，確保點擊「日」
       const dayTab = page.locator('button:has-text("日"), a:has-text("日"), li:has-text("日")').first();
       if ((await dayTab.count()) > 0) {
         try {
@@ -206,7 +191,6 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
             `${rocYStr}/${mStr}/${dStr}`,
           ];
 
-          // 尋找包含「收」與「漲跌」與「金額」的表頭列
           const tables = Array.from(document.querySelectorAll('table'));
           for (const table of tables) {
             const rows = Array.from(table.querySelectorAll('tr')).map((tr) =>
@@ -276,7 +260,7 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
     if (result.indexChange === null) result.errors.push('indexChange');
     if (result.turnoverYi === null) result.errors.push('turnoverYi');
 
-    // --- 步驟 B：讀取各持股收盤價（例如 3211 -> 3211.TWO；若仍有 7867 -> 7867.TW） ---
+    // --- 步驟 B：讀取各持股收盤價 ---
     const quoteUrlMap = {
       '3211': 'https://tw.stock.yahoo.com/quote/3211.TWO',
       '7867': 'https://tw.stock.yahoo.com/quote/7867.TW',
@@ -284,8 +268,8 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
 
     for (const ticker of requiredTickers) {
       const qUrl = quoteUrlMap[ticker] || `https://tw.stock.yahoo.com/quote/${ticker}.TW`;
-      await page.goto(qUrl, { waitUntil: 'domcontentloaded', timeout: 45000 });
-      await page.waitForTimeout(2500);
+      await page.goto(qUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await page.waitForTimeout(3000);
 
       const stockInfo = await page.evaluate(
         ({ yStr, mmStr, ddStr, mStr, dStr }) => {
@@ -297,7 +281,6 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
             fullText.includes(`${yStr}/${mStr}/${dStr}`) ||
             fullText.includes(`${mmStr}/${ddStr}`);
 
-          // Yahoo 個股頁股票名稱下方左上方的大字報價通常為 fz(32px) span
           const bigPriceEl =
             mainEl.querySelector('span[class*="fz(32px)"]') ||
             mainEl.querySelector('[class*="Fz(32px)"]');
@@ -330,15 +313,6 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
   return result;
 }
 
-/**
- * 依據既有 data.json 結構與 Excel 公式邏輯更新單日持股：
- * - 保留所有既有欄位（openingShares, stockDividendShares, purchasedShares, soldShares, endingShares, costTotal 等）
- * - 若跨入新月份（例如 12 月 -> 1 月），自動將「累計至上期 cumulativePrevious」結轉為上月最後一筆快照的 totalValue！
- * - averageCost = ROUND(costTotal / endingShares, 5)
- * - estimatedProfit = ROUND((close - averageCost) * endingShares, 0)
- * - monthValue = estimatedProfit - cumulativePrevious  (未實現列公式 Q8 = N8 - R8)
- * - totalValue = monthValue + cumulativePrevious       (合計 S8 = Q8 + R8 = estimatedProfit)
- */
 function buildUpdatedHoldings(prevHoldings, prevDate, todayStr, stockPrices) {
   const isNewMonth = prevDate && prevDate.slice(0, 7) !== todayStr.slice(0, 7);
 
@@ -346,7 +320,6 @@ function buildUpdatedHoldings(prevHoldings, prevDate, todayStr, stockPrices) {
     const ticker = String(h.ticker || '').trim();
     const endingShares = Number(h.endingShares ?? 0);
 
-    // 若該股已結清 (endingShares === 0)，不更新收盤價，原封不動保留
     if (endingShares <= 0) {
       return { ...h };
     }
@@ -355,7 +328,6 @@ function buildUpdatedHoldings(prevHoldings, prevDate, todayStr, stockPrices) {
     const costTotal = Number(h.costTotal ?? 0);
     const averageCost = Number((costTotal / endingShares).toFixed(5));
 
-    // 若跨月，新月份的「累計至上期」自動結轉自上月底的 totalValue（即上月底未實現預估損益）
     const cumulativePrevious = isNewMonth
       ? Number(h.totalValue ?? h.estimatedProfit ?? h.cumulativePrevious ?? 0)
       : Number(h.cumulativePrevious ?? 0);
@@ -395,11 +367,9 @@ async function main() {
   const todayStr = getTaipeiDateStr();
   const updatedAt = getTaipeiIsoTimestamp();
 
-  // 1. 讀取現有 data.json
   const rawData = await fs.readFile(DATA_PATH, 'utf8');
   const baseData = JSON.parse(rawData);
 
-  // 2. 查證交所官方開休市日曆
   let cal;
   try {
     cal = await checkTwseCalendar(todayStr);
@@ -427,11 +397,9 @@ async function main() {
     return;
   }
 
-  // 找出目前有持股 (endingShares > 0) 的股票代號進行收盤核實（目前僅剩 3211 順達）
   const activeHoldings = (baseData.holdings || []).filter((h) => Number(h.endingShares ?? 0) > 0);
   const requiredTickers = activeHoldings.map((h) => String(h.ticker).trim());
 
-  // 3. Playwright 讀取 Yahoo 指定頁面核實行情
   let scraped;
   try {
     scraped = await scrapeYahooWithPlaywright(todayStr, requiredTickers);
@@ -458,7 +426,6 @@ async function main() {
     process.exit(1);
   }
 
-  // 4. 更新 data.json 與 data.sheets
   let sheets = Array.isArray(baseData.sheets) ? [...baseData.sheets] : [];
   if (sheets.length === 0 && baseData.date) {
     sheets.push({
@@ -471,7 +438,6 @@ async function main() {
     });
   }
 
-  // 取在今日之前的最新一筆快照作為基準（防止同日重跑時重複跨月結轉）
   const priorSheets = sheets
     .filter((s) => s && s.date < todayStr)
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -500,7 +466,6 @@ async function main() {
     sheets.push(todaySnapshot);
   }
 
-  // 依日期由舊至新排序，保留過去所有月份快照
   sheets.sort((a, b) => String(a.date).localeCompare(String(b.date)));
 
   const nextData = {
