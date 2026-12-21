@@ -1,0 +1,14 @@
+{
+  "name": "tw-stock-wix-updater",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verify-and-update": "node scripts/verify-and-build-snapshot.mjs",
+    "publish-wix": "node scripts/publish-wix.mjs",
+    "build-excel": "python3 scripts/generate_month_excel.py"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}
