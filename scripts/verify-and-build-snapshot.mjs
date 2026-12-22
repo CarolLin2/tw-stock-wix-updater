@@ -8,8 +8,7 @@ const HOLIDAYS_OVERRIDE_PATH = process.env.HOLIDAYS_OVERRIDE_PATH || 'data/holid
 const STATUS_OUT_PATH = process.env.STATUS_OUT_PATH || 'outputs/run-status.json';
 const ALLOW_INTRADAY = process.env.ALLOW_INTRADAY === 'true';
 
-function getTaipeiDateStr(date = new Date()) {
-  if (process.env.TARGET_DATE_OVERRIDE) return process.env.TARGET_DATE_OVERRIDE;
+function getTodayTaipeiDateStr(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: TZ,
     year: 'numeric',
@@ -20,6 +19,11 @@ function getTaipeiDateStr(date = new Date()) {
   const m = parts.find((p) => p.type === 'month')?.value;
   const d = parts.find((p) => p.type === 'day')?.value;
   return `${y}-${m}-${d}`;
+}
+
+function getTargetDateStr() {
+  if (process.env.TARGET_DATE_OVERRIDE) return process.env.TARGET_DATE_OVERRIDE.trim();
+  return getTodayTaipeiDateStr();
 }
 
 function getTaipeiIsoTimestamp(date = new Date()) {
@@ -45,8 +49,8 @@ function parseNumber(val) {
   return Number.isFinite(n) ? n : null;
 }
 
-async function checkTwseCalendar(todayStr) {
-  const [y, m] = todayStr.split('-').map(Number);
+async function checkTwseCalendar(targetDateStr) {
+  const [y, m] = targetDateStr.split('-').map(Number);
   const holidays = new Set();
 
   try {
@@ -111,9 +115,9 @@ async function checkTwseCalendar(todayStr) {
     if (isTradingDate(ds)) monthTradingDays.push(ds);
   }
 
-  const isTradingDay = isTradingDate(todayStr);
+  const isTradingDay = isTradingDate(targetDateStr);
   const isMonthLastTradingDay =
-    monthTradingDays.length > 0 && monthTradingDays[monthTradingDays.length - 1] === todayStr;
+    monthTradingDays.length > 0 && monthTradingDays[monthTradingDays.length - 1] === targetDateStr;
 
   return {
     isTradingDay,
@@ -168,11 +172,11 @@ function parseIndexTextLine(bodyText, targetDateStr) {
   }
 
   if (indexClose === null || indexChange === null || turnoverYi === null) return null;
-  return { indexClose, indexChange, turnoverYi, matchedLine: line };
+  return { indexClose, indexChange, turnoverYi };
 }
 
-async function fetchTwseIndexFallback(todayStr) {
-  const ymd = todayStr.replace(/-/g, '');
+async function fetchTwseIndexByDate(dateStr) {
+  const ymd = dateStr.replace(/-/g, '');
   const url = `https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=${ymd}&type=ALLBUT0999&response=json`;
   const res = await fetch(url, {
     headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
@@ -215,6 +219,88 @@ async function fetchTwseIndexFallback(todayStr) {
   return { indexClose, indexChange, turnoverYi };
 }
 
+async function fetchTpexStockCloseByDate(ticker, dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const rocDate = `${String(y - 1911).padStart(3, '0')}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`;
+  const url = `https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=${encodeURIComponent(rocDate)}&id=&response=json`;
+  const res = await fetch(url, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  const tables = Array.isArray(data?.tables) ? data.tables : [];
+  for (const t of tables) {
+    for (const row of t.data || []) {
+      if (String(row[0] || '').trim() === String(ticker).trim()) {
+        // 櫃買日報欄位：代號, 名稱, 收盤, ...
+        const price = parseNumber(String(row[2] || '').replace(/<[^>]+>/g, ''));
+        if (price !== null) return price;
+      }
+    }
+  }
+  return null;
+}
+
+async function fetchTwseStockCloseByDate(ticker, dateStr) {
+  const ymd = dateStr.replace(/-/g, '');
+  const url = `https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY?date=${ymd}&stockNo=${encodeURIComponent(ticker)}&response=json`;
+  const res = await fetch(url, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (!data || data.stat !== 'OK' || !Array.isArray(data.data)) return null;
+
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const rocCandidates = [
+    `${y - 1911}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`,
+    `${y - 1911}/${m}/${d}`,
+  ];
+  for (const row of data.data) {
+    const dt = String(row[0] || '').trim();
+    if (rocCandidates.includes(dt)) {
+      const price = parseNumber(String(row[6] || '').replace(/<[^>]+>/g, ''));
+      if (price !== null) return price;
+    }
+  }
+  return null;
+}
+
+async function fetchHistoricalOfficialQuotes(targetDateStr, requiredTickers) {
+  const result = {
+    date: targetDateStr,
+    indexClose: null,
+    indexChange: null,
+    turnoverYi: null,
+    stocks: {},
+    errors: [],
+  };
+
+  const idx = await fetchTwseIndexByDate(targetDateStr);
+  if (idx) {
+    result.indexClose = idx.indexClose;
+    result.indexChange = idx.indexChange;
+    result.turnoverYi = idx.turnoverYi;
+  } else {
+    result.errors.push('indexClose', 'indexChange', 'turnoverYi');
+  }
+
+  const tpexTickers = new Set(['3211']);
+  for (const ticker of requiredTickers) {
+    const price = tpexTickers.has(ticker)
+      ? await fetchTpexStockCloseByDate(ticker, targetDateStr)
+      : await fetchTwseStockCloseByDate(ticker, targetDateStr);
+
+    if (price === null) {
+      result.errors.push(`ticker:${ticker}(歷史收盤查無)`);
+    } else {
+      result.stocks[ticker] = price;
+    }
+  }
+
+  return result;
+}
+
 async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
   if (process.env.VERIFIED_QUOTES_JSON) {
     return JSON.parse(process.env.VERIFIED_QUOTES_JSON);
@@ -245,7 +331,6 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
     const page = await context.newPage();
     page.setDefaultTimeout(60000);
 
-    // --- 步驟 A：讀取加權指數 idx.php 文字列（日期 / 收 / 金額(億) / 漲跌） ---
     for (let attempt = 1; attempt <= 2; attempt++) {
       await page.goto('https://tw.stock.yahoo.com/t/idx.php', {
         waitUntil: 'domcontentloaded',
@@ -280,7 +365,7 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
     }
 
     if (result.indexClose === null || result.indexChange === null || result.turnoverYi === null) {
-      const twseIdx = await fetchTwseIndexFallback(todayStr);
+      const twseIdx = await fetchTwseIndexByDate(todayStr);
       if (twseIdx) {
         result.indexClose = result.indexClose ?? twseIdx.indexClose;
         result.indexChange = result.indexChange ?? twseIdx.indexChange;
@@ -292,246 +377,5 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
     if (result.indexChange === null) result.errors.push('indexChange');
     if (result.turnoverYi === null) result.errors.push('turnoverYi');
 
-    // --- 步驟 B：讀取各持股收盤價 ---
     const quoteUrlMap = {
-      '3211': 'https://tw.stock.yahoo.com/quote/3211.TWO',
-      '7867': 'https://tw.stock.yahoo.com/quote/7867.TW',
-    };
-
-    for (const ticker of requiredTickers) {
-      const qUrl = quoteUrlMap[ticker] || `https://tw.stock.yahoo.com/quote/${ticker}.TW`;
-      await page.goto(qUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
-      await page.waitForTimeout(3000);
-
-      const stockInfo = await page.evaluate(
-        ({ yStr, mmStr, ddStr, mStr, dStr }) => {
-          const mainEl = document.querySelector('#main-0-QuoteHeader-Proxy') || document.body;
-          const fullText = mainEl.innerText || '';
-          const hasCloseLabel = fullText.includes('收盤');
-          const hasTodayDate =
-            fullText.includes(`${yStr}/${mmStr}/${ddStr}`) ||
-            fullText.includes(`${yStr}/${mStr}/${dStr}`) ||
-            fullText.includes(`${mmStr}/${ddStr}`);
-
-          const bigPriceEl =
-            mainEl.querySelector('span[class*="fz(32px)"]') ||
-            mainEl.querySelector('[class*="Fz(32px)"]');
-          const priceRaw = bigPriceEl ? bigPriceEl.innerText.trim() : null;
-
-          return { hasCloseLabel, hasTodayDate, priceRaw };
-        },
-        {
-          yStr: String(y),
-          mmStr: mm,
-          ddStr: dd,
-          mStr: String(m),
-          dStr: String(d),
-        }
-      );
-
-      const p = parseNumber(stockInfo?.priceRaw);
-      const closeOk = Boolean(stockInfo?.hasCloseLabel) || ALLOW_INTRADAY;
-      if (!closeOk || !stockInfo?.hasTodayDate || p === null) {
-        result.errors.push(
-          `ticker:${ticker}(收盤標記=${Boolean(stockInfo?.hasCloseLabel)},今日日期=${Boolean(stockInfo?.hasTodayDate)},價=${stockInfo?.priceRaw})`
-        );
-      } else {
-        result.stocks[ticker] = p;
-      }
-    }
-  } finally {
-    await browser.close();
-  }
-
-  return result;
-}
-
-function buildUpdatedHoldings(prevHoldings, prevDate, todayStr, stockPrices) {
-  const isNewMonth = prevDate && prevDate.slice(0, 7) !== todayStr.slice(0, 7);
-
-  return prevHoldings.map((h) => {
-    const ticker = String(h.ticker || '').trim();
-    const endingShares = Number(h.endingShares ?? 0);
-
-    if (endingShares <= 0) {
-      return { ...h };
-    }
-
-    const nextClose = stockPrices[ticker];
-    const costTotal = Number(h.costTotal ?? 0);
-    const averageCost = Number((costTotal / endingShares).toFixed(5));
-
-    const cumulativePrevious = isNewMonth
-      ? Number(h.totalValue ?? h.estimatedProfit ?? h.cumulativePrevious ?? 0)
-      : Number(h.cumulativePrevious ?? 0);
-
-    const estimatedProfit = Math.round((nextClose - averageCost) * endingShares);
-    const monthValue =
-      h.investmentStatus === '未實現'
-        ? Math.round(estimatedProfit - cumulativePrevious)
-        : Number(h.monthValue ?? 0);
-    const totalValue = Math.round(monthValue + cumulativePrevious);
-
-    return {
-      ...h,
-      openingShares: isNewMonth ? endingShares : h.openingShares,
-      stockDividendShares: isNewMonth ? null : h.stockDividendShares,
-      purchasedShares: isNewMonth ? null : h.purchasedShares,
-      soldShares: isNewMonth ? null : h.soldShares,
-      salePrice: isNewMonth ? null : h.salePrice,
-      feesTax: isNewMonth ? null : h.feesTax,
-      realizedProfit: isNewMonth ? null : h.realizedProfit,
-      averageCost,
-      close: nextClose,
-      estimatedProfit,
-      monthValue,
-      cumulativePrevious,
-      totalValue,
-    };
-  });
-}
-
-async function writeStatus(statusObj) {
-  await fs.mkdir(path.dirname(STATUS_OUT_PATH), { recursive: true });
-  await fs.writeFile(STATUS_OUT_PATH, `${JSON.stringify(statusObj, null, 2)}\n`, 'utf8');
-}
-
-async function main() {
-  const todayStr = getTaipeiDateStr();
-  const updatedAt = getTaipeiIsoTimestamp();
-
-  const rawData = await fs.readFile(DATA_PATH, 'utf8');
-  const baseData = JSON.parse(rawData);
-
-  let cal;
-  try {
-    cal = await checkTwseCalendar(todayStr);
-  } catch (err) {
-    await writeStatus({
-      ok: false,
-      skipped: false,
-      date: todayStr,
-      reason: `交易日曆核實失敗: ${err.message}`,
-    });
-    console.error(`[FAIL] ${todayStr} 交易日曆核實失敗: ${err.message}`);
-    process.exit(1);
-  }
-
-  if (!cal.isTradingDay) {
-    await writeStatus({
-      ok: true,
-      skipped: true,
-      date: todayStr,
-      isTradingDay: false,
-      isMonthLastTradingDay: false,
-      reason: '今日為非交易日或休市日，不修改網站，保留最近一次成功交易日資料。',
-    });
-    console.log(`[SKIP] ${todayStr} 非交易日/休市日，保持網站不變。`);
-    return;
-  }
-
-  const activeHoldings = (baseData.holdings || []).filter((h) => Number(h.endingShares ?? 0) > 0);
-  const requiredTickers = activeHoldings.map((h) => String(h.ticker).trim());
-
-  let scraped;
-  try {
-    scraped = await scrapeYahooWithPlaywright(todayStr, requiredTickers);
-  } catch (err) {
-    await writeStatus({
-      ok: false,
-      skipped: false,
-      date: todayStr,
-      reason: `Yahoo 瀏覽器核實異常: ${err.message}`,
-    });
-    console.error(`[FAIL] ${todayStr} Yahoo 瀏覽器核實異常: ${err.message}`);
-    process.exit(1);
-  }
-
-  if (scraped.errors.length > 0) {
-    await writeStatus({
-      ok: false,
-      skipped: false,
-      date: todayStr,
-      missingFields: scraped.errors,
-      reason: '部分行情欄位未能核實或非今日最終收盤值，網站保持不變。',
-    });
-    console.error(`[FAIL] ${todayStr} 未能核實欄位: ${scraped.errors.join(', ')}`);
-    process.exit(1);
-  }
-
-  let sheets = Array.isArray(baseData.sheets) ? [...baseData.sheets] : [];
-  if (sheets.length === 0 && baseData.date) {
-    sheets.push({
-      date: baseData.date,
-      indexClose: baseData.indexClose,
-      indexChange: baseData.indexChange,
-      turnoverYi: baseData.turnoverYi,
-      updatedAt: baseData.updatedAt ?? null,
-      holdings: structuredClone(baseData.holdings || []),
-    });
-  }
-
-  const priorSheets = sheets
-    .filter((s) => s && s.date < todayStr)
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const refSnap = priorSheets.length > 0 ? priorSheets[priorSheets.length - 1] : baseData;
-
-  const updatedHoldings = buildUpdatedHoldings(
-    refSnap.holdings || baseData.holdings || [],
-    refSnap.date || baseData.date,
-    todayStr,
-    scraped.stocks
-  );
-
-  const todaySnapshot = {
-    date: todayStr,
-    indexClose: scraped.indexClose,
-    indexChange: scraped.indexChange,
-    turnoverYi: scraped.turnoverYi,
-    updatedAt,
-    holdings: updatedHoldings,
-  };
-
-  const existingIdx = sheets.findIndex((s) => s && s.date === todayStr);
-  if (existingIdx >= 0) {
-    sheets[existingIdx] = todaySnapshot;
-  } else {
-    sheets.push(todaySnapshot);
-  }
-
-  sheets.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-
-  const nextData = {
-    ...baseData,
-    date: todayStr,
-    indexClose: scraped.indexClose,
-    indexChange: scraped.indexChange,
-    turnoverYi: scraped.turnoverYi,
-    updatedAt,
-    holdings: updatedHoldings,
-    sheets,
-  };
-
-  await fs.writeFile(DATA_PATH, `${JSON.stringify(nextData, null, 2)}\n`, 'utf8');
-
-  await writeStatus({
-    ok: true,
-    skipped: false,
-    date: todayStr,
-    isTradingDay: true,
-    isMonthLastTradingDay: cal.isMonthLastTradingDay,
-    monthTradingDays: cal.monthTradingDays,
-    quotes: {
-      indexClose: scraped.indexClose,
-      indexChange: scraped.indexChange,
-      turnoverYi: scraped.turnoverYi,
-      stocks: scraped.stocks,
-    },
-  });
-
-  console.log(
-    `[OK] ${todayStr} 核實完成：加權=${scraped.indexClose} (${scraped.indexChange}), 成交值=${scraped.turnoverYi}億, 股價=${JSON.stringify(scraped.stocks)}, 月底最後交易日=${cal.isMonthLastTradingDay}`
-  );
-}
-
-main();
+      '3211': '
