@@ -49,6 +49,31 @@ function parseNumber(val) {
   return Number.isFinite(n) ? n : null;
 }
 
+async function fetchJsonWithRetry(url, retries = 3, timeoutMs = 15000) {
+  let lastErr = null;
+  for (let i = 1; i <= retries; i++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          Accept: 'application/json, text/plain, */*',
+        },
+      });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch (err) {
+      clearTimeout(timer);
+      lastErr = err;
+      if (i < retries) await new Promise((r) => setTimeout(r, 1500 * i));
+    }
+  }
+  throw lastErr;
+}
+
 async function checkTwseCalendar(targetDateStr) {
   const [y, m] = targetDateStr.split('-').map(Number);
   const holidays = new Set();
@@ -61,44 +86,44 @@ async function checkTwseCalendar(targetDateStr) {
     // ignore if missing
   }
 
+  let calendarFallbackUsed = false;
   const url = 'https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json';
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-  });
-  if (!res.ok) {
-    throw new Error(`證交所開休市日曆查詢失敗 HTTP ${res.status}`);
-  }
-  const payload = await res.json();
-  if (payload && Array.isArray(payload.data)) {
-    for (const row of payload.data) {
-      const joined = row.join(' ');
-      if (joined.includes('開始交易') && !joined.includes('休市') && !joined.includes('無交易')) {
-        continue;
-      }
-      const isoMatch = joined.match(/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/);
-      if (isoMatch) {
-        holidays.add(
-          `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`
-        );
-        continue;
-      }
-      const rocMatch = joined.match(/(\d{3})年\s*(\d{1,2})月\s*(\d{1,2})日/);
-      if (rocMatch) {
-        const hy = Number(rocMatch[1]) + 1911;
-        holidays.add(`${hy}-${rocMatch[2].padStart(2, '0')}-${rocMatch[3].padStart(2, '0')}`);
-        continue;
-      }
-      const mdMatches = [...joined.matchAll(/(\d{1,2})月\s*(\d{1,2})日/g)];
-      const titleYearMatch = String(payload.title || '').match(/(\d{3,4})/);
-      let baseYear = y;
-      if (titleYearMatch) {
-        const ty = Number(titleYearMatch[1]);
-        baseYear = ty < 1911 ? ty + 1911 : ty;
-      }
-      for (const mm of mdMatches) {
-        holidays.add(`${baseYear}-${mm[1].padStart(2, '0')}-${mm[2].padStart(2, '0')}`);
+  try {
+    const payload = await fetchJsonWithRetry(url, 3, 15000);
+    if (payload && Array.isArray(payload.data)) {
+      for (const row of payload.data) {
+        const joined = row.join(' ');
+        if (joined.includes('開始交易') && !joined.includes('休市') && !joined.includes('無交易')) {
+          continue;
+        }
+        const isoMatch = joined.match(/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/);
+        if (isoMatch) {
+          holidays.add(
+            `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`
+          );
+          continue;
+        }
+        const rocMatch = joined.match(/(\d{3})年\s*(\d{1,2})月\s*(\d{1,2})日/);
+        if (rocMatch) {
+          const hy = Number(rocMatch[1]) + 1911;
+          holidays.add(`${hy}-${rocMatch[2].padStart(2, '0')}-${rocMatch[3].padStart(2, '0')}`);
+          continue;
+        }
+        const mdMatches = [...joined.matchAll(/(\d{1,2})月\s*(\d{1,2})日/g)];
+        const titleYearMatch = String(payload.title || '').match(/(\d{3,4})/);
+        let baseYear = y;
+        if (titleYearMatch) {
+          const ty = Number(titleYearMatch[1]);
+          baseYear = ty < 1911 ? ty + 1911 : ty;
+        }
+        for (const mm of mdMatches) {
+          holidays.add(`${baseYear}-${mm[1].padStart(2, '0')}-${mm[2].padStart(2, '0')}`);
+        }
       }
     }
+  } catch (err) {
+    calendarFallbackUsed = true;
+    console.warn(`[WARN] 證交所日曆連線失敗，改用週末與本地覆寫清單: ${err.message}`);
   }
 
   const isTradingDate = (ds) => {
@@ -123,6 +148,7 @@ async function checkTwseCalendar(targetDateStr) {
     isTradingDay,
     isMonthLastTradingDay,
     monthTradingDays,
+    calendarFallbackUsed,
     holidays: [...holidays].sort(),
   };
 }
@@ -179,11 +205,12 @@ function parseIndexTextLine(bodyText, targetDateStr) {
 async function fetchTwseIndexByDate(dateStr) {
   const ymd = dateStr.replace(/-/g, '');
   const url = `https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=${ymd}&type=ALLBUT0999&response=json`;
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-  });
-  if (!res.ok) return null;
-  const data = await res.json();
+  let data;
+  try {
+    data = await fetchJsonWithRetry(url, 3, 15000);
+  } catch {
+    return null;
+  }
   if (!data || data.stat !== 'OK') return null;
 
   const tables = Array.isArray(data.tables) ? data.tables : [];
@@ -225,11 +252,12 @@ async function fetchTpexStockCloseByDate(ticker, dateStr) {
   const [y, m, d] = dateStr.split('-').map(Number);
   const rocDate = `${String(y - 1911).padStart(3, '0')}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`;
   const url = `https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=${encodeURIComponent(rocDate)}&id=&response=json`;
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-  });
-  if (!res.ok) return null;
-  const data = await res.json();
+  let data;
+  try {
+    data = await fetchJsonWithRetry(url, 3, 15000);
+  } catch {
+    return null;
+  }
   const tables = Array.isArray(data?.tables) ? data.tables : [];
   for (const t of tables) {
     for (const row of t.data || []) {
@@ -245,11 +273,12 @@ async function fetchTpexStockCloseByDate(ticker, dateStr) {
 async function fetchTwseStockCloseByDate(ticker, dateStr) {
   const ymd = dateStr.replace(/-/g, '');
   const url = `https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY?date=${ymd}&stockNo=${encodeURIComponent(ticker)}&response=json`;
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-  });
-  if (!res.ok) return null;
-  const data = await res.json();
+  let data;
+  try {
+    data = await fetchJsonWithRetry(url, 3, 15000);
+  } catch {
+    return null;
+  }
   if (!data || data.stat !== 'OK' || !Array.isArray(data.data)) return null;
 
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -608,6 +637,7 @@ async function main() {
     skipped: false,
     date: targetDateStr,
     mode: isHistoricalReplay ? 'historical-official' : 'live-yahoo',
+    calendarFallbackUsed: cal.calendarFallbackUsed,
     isTradingDay: true,
     isMonthLastTradingDay: cal.isMonthLastTradingDay,
     monthTradingDays: cal.monthTradingDays,
