@@ -52,7 +52,11 @@ function parseNumber(val) {
 function parseYahooJsonText(text) {
   const trimmed = String(text || '').trim();
   if (!trimmed) throw new Error('Empty response');
-  // 相容 JSON 與 JSONP 格式，例如 jQuery123({...}); 或 ta({...});
+  // 去掉開頭如 jQuery111_222(...) 或 ta(...) 的 JSONP 外殼
+  const jsonpMatch = trimmed.match(/^[a-zA-Z0-9_$.]+\s*\(([\s\S]*)\)\s*;?$/);
+  if (jsonpMatch) {
+    return JSON.parse(jsonpMatch[1]);
+  }
   const firstBrace = trimmed.indexOf('{');
   const firstBracket = trimmed.indexOf('[');
   let start = -1;
@@ -183,150 +187,255 @@ async function checkTwseCalendar(targetDateStr) {
 function normalizeYahooTurnoverYi(rawVol) {
   const v = parseNumber(rawVol);
   if (v === null || v <= 0) return null;
-  // Yahoo 台股大盤日線成交值常見單位：億元(如 7258.87)、百萬元(如 725887) 或 元(如 725887000000)
-  if (v > 1e9) return Number((v / 1e8).toFixed(2));
-  if (v > 50000) return Number((v / 100).toFixed(2));
+  // Yahoo 台股大盤日線成交值可能單位：
+  // 1) 億元：如 7258.87 (介於 500 ~ 50,000)
+  // 2) 百萬元：如 725887 (介於 50,000 ~ 50,000,000) -> 除以 100
+  // 3) 仟元：如 725887000 (介於 50,000,000 ~ 50,000,000,000) -> 除以 1e5
+  // 4) 元：如 725887000000 (> 50,000,000,000) -> 除以 1e8
+  if (v > 5e10) return Number((v / 1e8).toFixed(2));
+  if (v > 5e7) return Number((v / 1e5).toFixed(2));
+  if (v > 5e4) return Number((v / 100).toFixed(2));
   return Number(v.toFixed(2));
 }
 
-function extractFromYahooTaPayload(payload, dateStr) {
-  const targetYmd = Number(dateStr.replace(/-/g, ''));
-  const series = Array.isArray(payload?.ta) ? payload.ta : [];
-  const idx = series.findIndex((item) => Number(item?.t) === targetYmd);
-  if (idx < 0) return null;
+function extractYahooAnyFormat(payload, dateStr) {
+  if (!payload || typeof payload !== 'object') return null;
+  const targetYmdNum = Number(dateStr.replace(/-/g, ''));
+  const targetSlash = dateStr.replace(/-/g, '/');
 
-  const curr = series[idx];
-  const prev = idx > 0 ? series[idx - 1] : null;
-  const closeVal = parseNumber(curr.c);
-  const turnoverYi = normalizeYahooTurnoverYi(curr.v);
-  const prevClose = prev ? parseNumber(prev.c) : null;
-  const indexChange =
-    closeVal !== null && prevClose !== null ? Number((closeVal - prevClose).toFixed(2)) : null;
-
-  if (closeVal !== null && turnoverYi !== null) {
-    return { indexClose: closeVal, indexChange, turnoverYi, source: 'yahoo-ta' };
-  }
-  return null;
-}
-
-function extractFromYahooChartPayload(payload, dateStr) {
-  const item = Array.isArray(payload) ? payload[0] : payload;
-  const result0 = item?.chart?.result?.[0] || item?.chart || item;
-  const timestamps = result0?.timestamp || [];
-  const quote = result0?.indicators?.quote?.[0] || {};
-  const closes = quote.close || [];
-  const volumes = quote.volume || [];
-
-  for (let i = 0; i < timestamps.length; i++) {
-    const ds = getTodayTaipeiDateStr(new Date(timestamps[i] * 1000));
-    if (ds === dateStr) {
-      const closeVal = parseNumber(closes[i]);
-      const turnoverYi = normalizeYahooTurnoverYi(volumes[i]);
-      const prevClose = i > 0 ? parseNumber(closes[i - 1]) : null;
+  // 格式 A: Yahoo 舊版技術線圖 { ta: [ { t: 20261221, c: 39520.69, v: 7258.87 }, ... ] }
+  const taList = Array.isArray(payload?.ta)
+    ? payload.ta
+    : Array.isArray(payload?.data?.ta)
+      ? payload.data.ta
+      : null;
+  if (taList && taList.length > 0) {
+    const idx = taList.findIndex((item) => {
+      const tStr = String(item?.t ?? item?.date ?? '').replace(/[-/]/g, '');
+      return Number(tStr) === targetYmdNum;
+    });
+    if (idx >= 0) {
+      const curr = taList[idx];
+      const prev = idx > 0 ? taList[idx - 1] : null;
+      const closeVal = parseNumber(curr.c ?? curr.close);
+      const turnoverYi = normalizeYahooTurnoverYi(curr.v ?? curr.vol ?? curr.volume ?? curr.amount);
+      const prevClose = prev ? parseNumber(prev.c ?? prev.close) : null;
       const indexChange =
         closeVal !== null && prevClose !== null ? Number((closeVal - prevClose).toFixed(2)) : null;
-
       if (closeVal !== null && turnoverYi !== null) {
-        return { indexClose: closeVal, indexChange, turnoverYi, source: 'yahoo-chart' };
+        return { indexClose: closeVal, indexChange, turnoverYi, source: 'yahoo-ta-array' };
       }
     }
   }
+
+  // 格式 B: Yahoo 新版 ApacLibraCharts / v8 chart (timestamp + indicators.quote 或 data 陣列)
+  const items = Array.isArray(payload) ? payload : [payload];
+  for (const item of items) {
+    const res0 =
+      item?.chart?.result?.[0] ||
+      item?.data?.chart?.result?.[0] ||
+      item?.result?.[0] ||
+      item?.chart ||
+      item?.data ||
+      item;
+
+    // B1: timestamps + indicators.quote[0]
+    const timestamps = res0?.timestamp || res0?.timestamps;
+    const quote0 = res0?.indicators?.quote?.[0] || res0?.quote?.[0] || res0?.quote;
+    if (Array.isArray(timestamps) && quote0) {
+      const closes = quote0.close || [];
+      const volumes = quote0.volume || quote0.turnover || [];
+      for (let i = 0; i < timestamps.length; i++) {
+        const ts = Number(timestamps[i]);
+        const ms = ts > 1e11 ? ts : ts * 1000;
+        const ds = getTodayTaipeiDateStr(new Date(ms));
+        if (ds === dateStr) {
+          const closeVal = parseNumber(closes[i]);
+          const turnoverYi = normalizeYahooTurnoverYi(volumes[i]);
+          const prevClose = i > 0 ? parseNumber(closes[i - 1]) : null;
+          const indexChange =
+            closeVal !== null && prevClose !== null
+              ? Number((closeVal - prevClose).toFixed(2))
+              : null;
+          if (closeVal !== null && turnoverYi !== null) {
+            return { indexClose: closeVal, indexChange, turnoverYi, source: 'yahoo-chart-ts' };
+          }
+        }
+      }
+    }
+
+    // B2: Array of quote objects (如 [{ date: "2026/12/21" 或 timestamp, close, volume }, ...])
+    const arrCandidates = [res0?.quotes, res0?.history, res0?.items, res0?.series, res0];
+    for (const arr of arrCandidates) {
+      if (!Array.isArray(arr) || arr.length === 0) continue;
+      const idx = arr.findIndex((row) => {
+        if (!row || typeof row !== 'object') return false;
+        if (row.date === dateStr || row.date === targetSlash) return true;
+        const rawT = row.t ?? row.time ?? row.timestamp;
+        if (!rawT) return false;
+        if (String(rawT).replace(/[-/]/g, '') === String(targetYmdNum)) return true;
+        const numT = Number(rawT);
+        if (Number.isFinite(numT) && numT > 1e8) {
+          const ms = numT > 1e11 ? numT : numT * 1000;
+          return getTodayTaipeiDateStr(new Date(ms)) === dateStr;
+        }
+        return false;
+      });
+      if (idx >= 0) {
+        const curr = arr[idx];
+        const prev = idx > 0 ? arr[idx - 1] : null;
+        const closeVal = parseNumber(curr.close ?? curr.c);
+        const turnoverYi = normalizeYahooTurnoverYi(
+          curr.turnoverYi ?? curr.amount ?? curr.volume ?? curr.v
+        );
+        const prevClose = prev ? parseNumber(prev.close ?? prev.c) : null;
+        const indexChange =
+          closeVal !== null && prevClose !== null
+            ? Number((closeVal - prevClose).toFixed(2))
+            : null;
+        if (closeVal !== null && turnoverYi !== null) {
+          return { indexClose: closeVal, indexChange, turnoverYi, source: 'yahoo-quotes-list' };
+        }
+      }
+    }
+  }
+
   return null;
 }
 
 /**
- * 讀取 Yahoo 台股技術線圖大盤歷史資料（若直接 fetch 被擋，自動啟動 Playwright 瀏覽器在同網域讀取）
+ * 透過真實瀏覽器開啟 Yahoo 股市技術線圖頁面 (idx.php 與 ^TWII/technical-analysis)，
+ * 直接攔截該圖表載入的完整日線歷史陣列，確保「金額(億)」與 Yahoo 畫面 100% 同源。
  */
 async function fetchYahooTwTaIndexByDate(dateStr) {
-  const taUrl = 'https://tw.quote.finance.yahoo.net/quote/q?type=ta&perd=d&mkt=10&sym=%23001&v=1';
-  const chartUrl =
-    'https://tw.stock.yahoo.com/_td-stock/api/resource/FinanceChartService.ApacLibraCharts;period=d;symbol=%5ETWII';
+  const candidateApiUrls = [
+    'https://tw.quote.finance.yahoo.net/quote/q?type=ta&perd=d&mkt=10&sym=%23001&v=1',
+    'https://tw.quote.finance.yahoo.net/quote/q?type=ta&perd=d&mkt=10&sym=#001&v=1',
+    'https://tw.stock.yahoo.com/_td-stock/api/resource/FinanceChartService.ApacLibraCharts;period=d;symbol=%5ETWII',
+    'https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?interval=1d&range=3mo',
+  ];
 
-  // 先嘗試快速直連
-  try {
-    const payload = await fetchJsonWithRetry(taUrl, 1, 8000, {
-      Referer: 'https://tw.stock.yahoo.com/t/idx.php',
-    });
-    const parsed = extractFromYahooTaPayload(payload, dateStr);
-    if (parsed) return parsed;
-  } catch {
-    // ignore
+  for (const u of candidateApiUrls) {
+    try {
+      const json = await fetchJsonWithRetry(u, 1, 8000, {
+        Referer: 'https://tw.stock.yahoo.com/t/idx.php',
+      });
+      const parsed = extractYahooAnyFormat(json, dateStr);
+      if (parsed) {
+        console.log(`[INFO] Yahoo 直連成功 (${parsed.source}): ${dateStr} 成交值=${parsed.turnoverYi}億`);
+        return parsed;
+      }
+    } catch {
+      // ignore and try Playwright
+    }
   }
 
-  try {
-    const payload = await fetchJsonWithRetry(chartUrl, 1, 8000, {
-      Referer: 'https://tw.stock.yahoo.com/quote/%5ETWII/technical-analysis',
-    });
-    const parsed = extractFromYahooChartPayload(payload, dateStr);
-    if (parsed) return parsed;
-  } catch {
-    // ignore
-  }
-
-  // 若 GitHub Actions IP 直連被擋，啟動真實 Chromium 進入 Yahoo 頁面攔截/抓取技術線圖資料
   let browser = null;
   try {
     browser = await chromium.launch({ headless: true });
     const context = await browser.newContext({
       locale: 'zh-TW',
       timezoneId: 'Asia/Taipei',
+      viewport: { width: 1440, height: 900 },
       userAgent:
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
     });
     const page = await context.newPage();
     let captured = null;
 
+    // 攔截主頁面與所有內嵌 iframe 發出的 Yahoo 線圖網路回應
     page.on('response', async (res) => {
       if (captured) return;
       const u = res.url();
       if (
-        (u.includes('type=ta') && (u.includes('001') || u.includes('TWII'))) ||
-        (u.includes('ApacLibraCharts') && u.includes('TWII'))
+        !u.includes('yahoo') ||
+        u.endsWith('.png') ||
+        u.endsWith('.css') ||
+        u.endsWith('.woff2')
+      ) {
+        return;
+      }
+      if (
+        u.includes('type=ta') ||
+        u.includes('ApacLibraCharts') ||
+        u.includes('finance/chart') ||
+        u.includes('ChartService') ||
+        u.includes('001') ||
+        u.includes('TWII')
       ) {
         try {
           const txt = await res.text();
+          if (!txt || txt.length < 30) return;
           const json = parseYahooJsonText(txt);
-          captured =
-            extractFromYahooTaPayload(json, dateStr) || extractFromYahooChartPayload(json, dateStr);
+          const hit = extractYahooAnyFormat(json, dateStr);
+          if (hit) {
+            captured = hit;
+            console.log(
+              `[INFO] Playwright 攔截 Yahoo 線圖成功 (${hit.source}): ${dateStr} 成交值=${hit.turnoverYi}億`
+            );
+          }
         } catch {
-          // ignore
+          // ignore non-json responses
         }
       }
     });
 
-    await page.goto('https://tw.stock.yahoo.com/quote/%5ETWII/technical-analysis', {
-      waitUntil: 'domcontentloaded',
+    // 1. 先開使用者實際對照的 idx.php 頁面（會自動載入日線技術線圖 iframe）
+    await page.goto('https://tw.stock.yahoo.com/t/idx.php', {
+      waitUntil: 'networkidle',
       timeout: 45000,
-    });
-    await page.waitForTimeout(3500);
+    }).catch(() => {});
+    await page.waitForTimeout(2500);
     if (captured) return captured;
 
-    // 在瀏覽器頁面環境內直接請求 Yahoo 圖表 API（帶完整 Cookie）
-    const inPageChartText = await page
-      .evaluate(async (u) => {
-        const r = await fetch(u, { credentials: 'include' });
-        return r.ok ? await r.text() : '';
-      }, chartUrl)
-      .catch(() => '');
-
-    if (inPageChartText) {
-      try {
-        const json = parseYahooJsonText(inPageChartText);
-        const parsed = extractFromYahooChartPayload(json, dateStr);
-        if (parsed) return parsed;
-      } catch {
-        // ignore
+    // 嘗試點擊「日」或「日線」觸發重新載入日線資料
+    for (const frame of [page.mainFrame(), ...page.frames()]) {
+      const dayBtn = frame.locator('text="日", button:has-text("日線"), a:has-text("日線")').first();
+      if ((await dayBtn.count().catch(() => 0)) > 0) {
+        await dayBtn.click({ timeout: 2000 }).catch(() => {});
+        await page.waitForTimeout(1500);
+        if (captured) return captured;
       }
     }
 
-    await page.goto('https://tw.stock.yahoo.com/t/idx.php', {
-      waitUntil: 'domcontentloaded',
+    // 2. 再開新版加權指數技術分析頁觸發圖表請求
+    await page.goto('https://tw.stock.yahoo.com/quote/%5ETWII/technical-analysis', {
+      waitUntil: 'networkidle',
       timeout: 45000,
-    });
-    await page.waitForTimeout(3000);
+    }).catch(() => {});
+    await page.waitForTimeout(2500);
     if (captured) return captured;
-  } catch {
-    // fallback to TWSE below
+
+    // 3. 在瀏覽器內部帶著完整 Cookie 主動呼叫 Yahoo 線圖 API
+    for (const apiUrl of candidateApiUrls) {
+      const rawTxt = await page
+        .evaluate(async (targetUrl) => {
+          try {
+            const r = await fetch(targetUrl, { credentials: 'include' });
+            return r.ok ? await r.text() : '';
+          } catch {
+            return '';
+          }
+        }, apiUrl)
+        .catch(() => '');
+
+      if (rawTxt) {
+        try {
+          const json = parseYahooJsonText(rawTxt);
+          const hit = extractYahooAnyFormat(json, dateStr);
+          if (hit) {
+            console.log(
+              `[INFO] 瀏覽器內 fetch Yahoo 成功 (${hit.source}): ${dateStr} 成交值=${hit.turnoverYi}億`
+            );
+            return hit;
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+  } catch (err) {
+    console.warn(`[WARN] Playwright 讀取 Yahoo 歷史線圖失敗: ${err.message}`);
   } finally {
     if (browser) await browser.close().catch(() => {});
   }
@@ -444,11 +553,6 @@ async function fetchTwseTurnoverByDate(dateStr) {
   return null;
 }
 
-/**
- * 抓取大盤指數與 Yahoo 同口徑成交值：
- * 1. 優先讀取 Yahoo 台股技術線圖序列（含 Playwright 瀏覽器同源讀取）
- * 2. 備援查詢證交所 MI_INDEX（同時支援 type=MS 與 type=ALLBUT0999），優先取「1.一般股票」成交金額（即 Yahoo 口徑）
- */
 async function fetchYahooAlignedIndexByDate(dateStr) {
   const yahooIdx = await fetchYahooTwTaIndexByDate(dateStr);
 
@@ -460,17 +564,18 @@ async function fetchYahooAlignedIndexByDate(dateStr) {
     return { indexClose, indexChange, turnoverYi };
   }
 
+  // 若 Yahoo 完全無法取得，備援查證交所（一般股票 + ETF 合計較貼近 Yahoo 口徑，否則退回 FMTQIK）
   const ymd = dateStr.replace(/-/g, '');
   const twseUrls = [
     `https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=${ymd}&type=MS&response=json`,
     `https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=${ymd}&type=ALLBUT0999&response=json`,
   ];
 
-  let generalStockTurnoverYi = null;
-  let fallbackMarketTurnoverYi = null;
+  let generalAmt = null;
+  let etfAmt = null;
+  let totalAmt = null;
 
   for (const url of twseUrls) {
-    if (indexClose !== null && generalStockTurnoverYi !== null) break;
     let data = null;
     try {
       data = await fetchJsonWithRetry(url, 2, 12000);
@@ -481,8 +586,7 @@ async function fetchYahooAlignedIndexByDate(dateStr) {
 
     const tables = Array.isArray(data.tables) ? data.tables : [];
     for (const t of tables) {
-      const rows = Array.isArray(t.data) ? t.data : [];
-      for (const r of rows) {
+      for (const r of t.data || []) {
         const cleanCells = r.map((c) => String(c || '').replace(/<[^>]+>/g, '').trim());
         const joinedClean = cleanCells.join(' ');
         const joinedRaw = r.map((c) => String(c || '')).join(' ');
@@ -500,31 +604,27 @@ async function fetchYahooAlignedIndexByDate(dateStr) {
           }
         }
 
-        // 「1.一般股票」成交金額（與 Yahoo 技術線圖金額(億) 同口徑）
-        if (generalStockTurnoverYi === null && joinedClean.includes('一般股票')) {
-          const nums = cleanCells.map((c) => parseNumber(c)).filter((n) => n !== null && n > 1e8);
-          if (nums.length > 0) {
-            generalStockTurnoverYi = Number((nums[0] / 1e8).toFixed(2));
-          }
+        const label = cleanCells[0] || '';
+        const rowNums = cleanCells.slice(1).map((c) => parseNumber(c)).filter((n) => n !== null && n > 1e7);
+        if (generalAmt === null && label.includes('一般股票') && rowNums.length > 0) {
+          generalAmt = rowNums[0];
         }
-
-        if (
-          fallbackMarketTurnoverYi === null &&
-          (joinedClean.includes('總計') ||
-            joinedClean.includes('大盤總成交金額') ||
-            joinedClean.includes('成交金額'))
-        ) {
-          const nums = cleanCells.map((c) => parseNumber(c)).filter((n) => n !== null && n > 1e8);
-          if (nums.length > 0) {
-            fallbackMarketTurnoverYi = Number((nums[0] / 1e8).toFixed(2));
-          }
+        if (etfAmt === null && label.includes('ETF') && rowNums.length > 0) {
+          etfAmt = rowNums[0];
+        }
+        if (totalAmt === null && (label.includes('總計') || joinedClean.includes('大盤總成交金額')) && rowNums.length > 0) {
+          totalAmt = rowNums[0];
         }
       }
     }
   }
 
   if (turnoverYi === null) {
-    turnoverYi = generalStockTurnoverYi ?? fallbackMarketTurnoverYi;
+    if (generalAmt !== null && etfAmt !== null) {
+      turnoverYi = Number(((generalAmt + etfAmt) / 1e8).toFixed(2));
+    } else if (totalAmt !== null) {
+      turnoverYi = Number((totalAmt / 1e8).toFixed(2));
+    }
   }
 
   if (indexClose === null || indexChange === null) {
@@ -745,7 +845,6 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
     await browser.close();
   }
 
-  // 若大盤有缺漏或需校正正負號，使用 Yahoo/證交所一般股票同口徑備援
   if (result.indexClose === null || result.indexChange === null || result.turnoverYi === null) {
     const alignedIdx = await fetchYahooAlignedIndexByDate(todayStr);
     if (alignedIdx) {
