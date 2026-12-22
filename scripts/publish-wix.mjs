@@ -6,24 +6,45 @@ const STATUS_PATH = process.env.STATUS_OUT_PATH || 'outputs/run-status.json';
 const SOURCE_DOC_URL =
   'https://dev.wix.com/docs/api-reference/account-level/sites/skills/upload-a-website-or-html-files';
 
-/**
- * 透過 Wix 官方遠端 MCP 伺服器 (https://mcp.wix.com/mcp) 或直接 REST API 執行 wix.headless.files.patch
- * 只更新 data.json，絕不替換網站其他檔案。
- */
-async function callWixHeadlessFilesPatch(apiKey, accountId, dataContent) {
-  const headers = {
-    Authorization: apiKey,
+function normalizeAuthHeader(apiKey) {
+  const trimmed = String(apiKey || '').trim();
+  if (!trimmed) return '';
+  if (/^(Bearer|Basic)\s+/i.test(trimmed)) return trimmed;
+  return `Bearer ${trimmed}`;
+}
+
+async function parseJsonRpcResponse(res) {
+  const text = await res.text();
+  if (!text) return { rawText: '', parsed: null };
+
+  // 支援 SSE 格式（event: message\ndata: {...}）或純 JSON
+  const dataLines = text
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.replace(/^data:\s*/, '').trim())
+    .filter(Boolean);
+
+  const candidate = dataLines.length > 0 ? dataLines[dataLines.length - 1] : text.trim();
+  try {
+    return { rawText: text, parsed: JSON.parse(candidate) };
+  } catch {
+    return { rawText: text, parsed: null };
+  }
+}
+
+async function callWixMcpPatch(apiKey, accountId, dataContent) {
+  const baseHeaders = {
+    Authorization: normalizeAuthHeader(apiKey),
     'Content-Type': 'application/json',
     Accept: 'application/json, text/event-stream',
   };
   if (accountId) {
-    headers['wix-account-id'] = accountId;
+    baseHeaders['wix-account-id'] = accountId;
   }
 
-  // 1. 初始化 Wix MCP Session
   const initRes = await fetch('https://mcp.wix.com/mcp', {
     method: 'POST',
-    headers,
+    headers: baseHeaders,
     body: JSON.stringify({
       jsonrpc: '2.0',
       id: 1,
@@ -31,17 +52,27 @@ async function callWixHeadlessFilesPatch(apiKey, accountId, dataContent) {
       params: {
         protocolVersion: '2024-11-05',
         capabilities: {},
-        clientInfo: { name: 'tw-stock-wix-updater', version: '1.0.0' },
+        clientInfo: { name: 'tw-stock-wix-updater', version: '1.1.0' },
       },
     }),
   });
 
   const sessionId = initRes.headers.get('mcp-session-id');
+  const sessionHeaders = { ...baseHeaders };
   if (sessionId) {
-    headers['mcp-session-id'] = sessionId;
+    sessionHeaders['mcp-session-id'] = sessionId;
   }
 
-  // 2. 呼叫 Wix MCP 工具 ExecuteWixAPI / CallWixSiteAPI 執行 wix.headless.files.patch
+  // 發送 MCP initialized 通知（忽略非 2xx 以相容不同伺服器實作）
+  await fetch('https://mcp.wix.com/mcp', {
+    method: 'POST',
+    headers: sessionHeaders,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      method: 'notifications/initialized',
+    }),
+  }).catch(() => {});
+
   const patchBody = {
     files: [
       {
@@ -52,56 +83,124 @@ async function callWixHeadlessFilesPatch(apiKey, accountId, dataContent) {
     ],
   };
 
-  const rpcRes = await fetch('https://mcp.wix.com/mcp', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: 2,
-      method: 'tools/call',
+  const argCandidates = [
+    {
+      apiId: 'wix.headless.files.patch',
+      siteId: WIX_SITE_ID,
+      path: `/headless-files/v1/sites/${WIX_SITE_ID}/files`,
+      method: 'PATCH',
+      body: patchBody,
+      sourceDocUrls: [SOURCE_DOC_URL],
+    },
+    {
+      apiId: 'wix.headless.files.patch',
       params: {
-        name: 'ExecuteWixAPI',
-        arguments: {
-          apiId: 'wix.headless.files.patch',
-          siteId: WIX_SITE_ID,
-          path: `/headless-files/v1/sites/${WIX_SITE_ID}/files`,
-          method: 'PATCH',
-          body: patchBody,
-          sourceDocUrls: [SOURCE_DOC_URL],
-        },
+        siteId: WIX_SITE_ID,
+        files: patchBody.files,
       },
-    }),
-  });
+      sourceDocUrls: [SOURCE_DOC_URL],
+    },
+  ];
 
-  const rpcText = await rpcRes.text();
-  if (rpcRes.ok && !rpcText.includes('"isError":true')) {
-    return { via: 'wix-mcp', detail: rpcText.slice(0, 300) };
+  let lastStatus = 0;
+  let lastSnippet = '';
+
+  for (let i = 0; i < argCandidates.length; i++) {
+    const rpcRes = await fetch('https://mcp.wix.com/mcp', {
+      method: 'POST',
+      headers: sessionHeaders,
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 10 + i,
+        method: 'tools/call',
+        params: {
+          name: 'ExecuteWixAPI',
+          arguments: argCandidates[i],
+        },
+      }),
+    });
+
+    const { rawText, parsed } = await parseJsonRpcResponse(rpcRes);
+    lastStatus = rpcRes.status;
+    lastSnippet = rawText.slice(0, 300);
+
+    const isRpcError =
+      !rpcRes.ok ||
+      Boolean(parsed?.error) ||
+      Boolean(parsed?.result?.isError) ||
+      rawText.includes('"isError":true');
+
+    if (!isRpcError) {
+      return { ok: true, via: `wix-mcp-v${i + 1}`, detail: lastSnippet };
+    }
   }
 
-  // 備援：直接呼叫 Wix REST 端點 PATCH
+  return { ok: false, status: lastStatus, detail: lastSnippet };
+}
+
+async function callWixRestFallback(apiKey, accountId, dataContent) {
   const restHeaders = {
-    Authorization: apiKey,
+    Authorization: normalizeAuthHeader(apiKey),
     'wix-site-id': WIX_SITE_ID,
     'Content-Type': 'application/json',
   };
   if (accountId) restHeaders['wix-account-id'] = accountId;
 
-  const restUrl =
-    process.env.WIX_DIRECT_PATCH_URL ||
-    `https://www.wixapis.com/headless-files/v1/sites/${WIX_SITE_ID}/files`;
-  const restRes = await fetch(restUrl, {
-    method: 'PATCH',
-    headers: restHeaders,
-    body: JSON.stringify(patchBody),
-  });
+  const candidateUrls = [
+    process.env.WIX_DIRECT_PATCH_URL,
+    `https://www.wixapis.com/headless-files/v1/sites/${WIX_SITE_ID}/files`,
+    `https://www.wixapis.com/sites/v1/sites/${WIX_SITE_ID}/files`,
+  ].filter(Boolean);
 
-  const restText = await restRes.text();
-  if (!restRes.ok) {
-    throw new Error(
-      `Wix MCP 與 REST 發布皆失敗 (MCP=${rpcRes.status}: ${rpcText.slice(0, 200)} | REST=${restRes.status}: ${restText.slice(0, 200)})`
-    );
+  const payload = {
+    files: [
+      {
+        path: 'data.json',
+        content: dataContent,
+        contentType: 'application/json',
+      },
+    ],
+  };
+
+  let lastStatus = 0;
+  let lastSnippet = '';
+
+  for (const url of candidateUrls) {
+    const res = await fetch(url, {
+      method: 'PATCH',
+      headers: restHeaders,
+      body: JSON.stringify(payload),
+    });
+    const text = await res.text();
+    lastStatus = res.status;
+    lastSnippet = text.slice(0, 300);
+    if (res.ok) {
+      return { ok: true, via: 'wix-rest', detail: `${url} -> ${lastSnippet}` };
+    }
   }
-  return { via: 'wix-rest', detail: restText.slice(0, 300) };
+
+  return { ok: false, status: lastStatus, detail: lastSnippet };
+}
+
+async function callWebhookFallback(statusDate, dataContent) {
+  const webhookUrl = process.env.WIX_PUBLISH_WEBHOOK_URL;
+  if (!webhookUrl) return { ok: false, detail: '未設定 WIX_PUBLISH_WEBHOOK_URL' };
+
+  const res = await fetch(webhookUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      siteId: WIX_SITE_ID,
+      date: statusDate,
+      path: 'data.json',
+      data: JSON.parse(dataContent),
+    }),
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    return { ok: false, status: res.status, detail: text.slice(0, 300) };
+  }
+  return { ok: true, via: 'webhook', detail: text.slice(0, 300) };
 }
 
 async function main() {
@@ -124,8 +223,31 @@ async function main() {
   }
 
   const dataContent = await fs.readFile(DATA_PATH, 'utf8');
-  const res = await callWixHeadlessFilesPatch(apiKey, accountId, dataContent);
-  console.log(`[OK_PUBLISH] date=${status.date} channel=${res.via} data.json 已成功發布至 Wix 網站 ${WIX_SITE_ID}`);
+
+  const mcpRes = await callWixMcpPatch(apiKey, accountId, dataContent);
+  if (mcpRes.ok) {
+    console.log(`[OK_PUBLISH] date=${status.date} channel=${mcpRes.via} data.json 已成功發布至 Wix 網站 ${WIX_SITE_ID}`);
+    return;
+  }
+
+  const restRes = await callWixRestFallback(apiKey, accountId, dataContent);
+  if (restRes.ok) {
+    console.log(`[OK_PUBLISH] date=${status.date} channel=${restRes.via} data.json 已成功發布至 Wix 網站 ${WIX_SITE_ID}`);
+    return;
+  }
+
+  const hookRes = await callWebhookFallback(status.date, dataContent);
+  if (hookRes.ok) {
+    console.log(`[OK_PUBLISH] date=${status.date} channel=${hookRes.via} data.json 已成功發布至 Wix 網站 ${WIX_SITE_ID}`);
+    return;
+  }
+
+  const msg = `Wix MCP、REST 與 Webhook 皆失敗 (MCP=${mcpRes.status}: ${mcpRes.detail} | REST=${restRes.status}: ${restRes.detail} | HOOK=${hookRes.detail})`;
+  if (process.env.WIX_PUBLISH_STRICT === 'false') {
+    console.warn(`[WARN_PUBLISH] date=${status.date} ${msg}`);
+    return;
+  }
+  throw new Error(msg);
 }
 
 main();
