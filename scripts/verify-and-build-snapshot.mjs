@@ -44,10 +44,6 @@ function parseNumber(val) {
   return Number.isFinite(n) ? n : null;
 }
 
-/**
- * 查詢臺灣證券交易所官方開休市日曆 API + 本地覆寫清單
- * 回傳 { isTradingDay, holidaysSet, isMonthLastTradingDay, monthTradingDays }
- */
 async function checkTwseCalendar(todayStr) {
   const [y, m] = todayStr.split('-').map(Number);
   const holidays = new Set();
@@ -126,11 +122,50 @@ async function checkTwseCalendar(todayStr) {
   };
 }
 
-/**
- * 使用真實無頭瀏覽器 Playwright 讀取指定 Yahoo 頁面：
- * 1) https://tw.stock.yahoo.com/t/idx.php 「日」線表格列：確認今日日期、讀取「收」、「漲跌」、「金額(值)/金額(億)」
- * 2) https://tw.stock.yahoo.com/quote/3211.TWO 股票名稱下方左上方大字報價，確認顯示「收盤」與今日日期
- */
+async function fetchTwseIndexFallback(todayStr) {
+  const ymd = todayStr.replace(/-/g, '');
+  const url = `https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=${ymd}&type=ALLBUT0999&response=json`;
+  const res = await fetch(url, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (!data || data.stat !== 'OK') return null;
+
+  const tables = Array.isArray(data.tables) ? data.tables : [];
+  let indexClose = null;
+  let indexChange = null;
+  let turnoverYi = null;
+
+  for (const t of tables) {
+    const rows = Array.isArray(t.data) ? t.data : [];
+    for (const r of rows) {
+      const joined = r.join(' ');
+      if (joined.includes('發行量加權股價指數')) {
+        const nums = r
+          .map((c) => parseNumber(String(c).replace(/<[^>]+>/g, '')))
+          .filter((n) => n !== null);
+        if (nums.length >= 2) {
+          indexClose = nums[0];
+          const rawChg = String(r.find((c) => /[+-−▲▼]/.test(String(c))) || '');
+          const sign = rawChg.includes('-') || rawChg.includes('−') || rawChg.includes('▼') ? -1 : 1;
+          indexChange = sign * Math.abs(nums[1]);
+        }
+      }
+      if (joined.includes('大盤總成交金額') || joined.includes('成交金額')) {
+        const m = joined.match(/([\d,]+(?:\.\d+)?)/);
+        if (m) {
+          const val = parseNumber(m[1]);
+          if (val !== null) turnoverYi = val > 100000 ? Number((val / 1e8).toFixed(2)) : val;
+        }
+      }
+    }
+  }
+
+  if (indexClose === null || indexChange === null || turnoverYi === null) return null;
+  return { indexClose, indexChange, turnoverYi };
+}
+
 async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
   if (process.env.VERIFIED_QUOTES_JSON) {
     return JSON.parse(process.env.VERIFIED_QUOTES_JSON);
@@ -162,7 +197,7 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
     const page = await context.newPage();
     page.setDefaultTimeout(60000);
 
-    // --- 步驟 A：讀取加權指數 idx.php（改用 domcontentloaded 避免廣告/連線卡死 networkidle） ---
+    // --- 步驟 A：讀取加權指數 idx.php（抓不到時自動改查證交所官方備援） ---
     for (let attempt = 1; attempt <= 2; attempt++) {
       await page.goto('https://tw.stock.yahoo.com/t/idx.php', {
         waitUntil: 'domcontentloaded',
@@ -254,6 +289,15 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
         }
       }
       await page.waitForTimeout(2000);
+    }
+
+    if (result.indexClose === null || result.indexChange === null || result.turnoverYi === null) {
+      const twseIdx = await fetchTwseIndexFallback(todayStr);
+      if (twseIdx) {
+        result.indexClose = twseIdx.indexClose;
+        result.indexChange = twseIdx.indexChange;
+        result.turnoverYi = twseIdx.turnoverYi;
+      }
     }
 
     if (result.indexClose === null) result.errors.push('indexClose');
