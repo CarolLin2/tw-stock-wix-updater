@@ -202,50 +202,128 @@ function parseIndexTextLine(bodyText, targetDateStr) {
   return { indexClose, indexChange, turnoverYi };
 }
 
+async function fetchTwseTurnoverByDate(dateStr) {
+  const ymd = dateStr.replace(/-/g, '').slice(0, 6) + '01';
+  const url = `https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=${ymd}&response=json`;
+  let data;
+  try {
+    data = await fetchJsonWithRetry(url, 2, 12000);
+  } catch {
+    return null;
+  }
+  if (!data || data.stat !== 'OK' || !Array.isArray(data.data)) return null;
+
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const rocCandidates = [
+    `${y - 1911}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`,
+    `${y - 1911}/${m}/${d}`,
+  ];
+  for (const row of data.data) {
+    const dt = String(row[0] || '').trim();
+    if (rocCandidates.includes(dt)) {
+      const amountRaw = parseNumber(String(row[2] || '').replace(/<[^>]+>/g, ''));
+      if (amountRaw !== null) {
+        return Number((amountRaw / 1e8).toFixed(2));
+      }
+    }
+  }
+  return null;
+}
+
+async function fetchTwseIndexHistByDate(dateStr) {
+  const ymd = dateStr.replace(/-/g, '').slice(0, 6) + '01';
+  const url = `https://www.twse.com.tw/rwd/zh/afterTrading/MI_5MINS_HIST?date=${ymd}&response=json`;
+  let data;
+  try {
+    data = await fetchJsonWithRetry(url, 2, 12000);
+  } catch {
+    return null;
+  }
+  if (!data || data.stat !== 'OK' || !Array.isArray(data.data)) return null;
+
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const rocCandidates = [
+    `${y - 1911}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`,
+    `${y - 1911}/${m}/${d}`,
+  ];
+  for (let i = 0; i < data.data.length; i++) {
+    const row = data.data[i];
+    const dt = String(row[0] || '').trim();
+    if (rocCandidates.includes(dt)) {
+      const closeVal = parseNumber(String(row[4] || '').replace(/<[^>]+>/g, ''));
+      const prevClose =
+        i > 0 ? parseNumber(String(data.data[i - 1][4] || '').replace(/<[^>]+>/g, '')) : null;
+      const changeVal =
+        closeVal !== null && prevClose !== null ? Number((closeVal - prevClose).toFixed(2)) : 0;
+      if (closeVal !== null) {
+        return { indexClose: closeVal, indexChange: changeVal };
+      }
+    }
+  }
+  return null;
+}
+
 async function fetchTwseIndexByDate(dateStr) {
   const ymd = dateStr.replace(/-/g, '');
   const url = `https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=${ymd}&type=ALLBUT0999&response=json`;
   let data;
   try {
-    data = await fetchJsonWithRetry(url, 3, 15000);
+    data = await fetchJsonWithRetry(url, 2, 12000);
   } catch {
-    return null;
+    data = null;
   }
-  if (!data || data.stat !== 'OK') return null;
 
-  const tables = Array.isArray(data.tables) ? data.tables : [];
   let indexClose = null;
   let indexChange = null;
   let turnoverYi = null;
 
-  for (const t of tables) {
-    const rows = Array.isArray(t.data) ? t.data : [];
-    for (const r of rows) {
-      const joined = r.join(' ');
-      if (joined.includes('發行量加權股價指數')) {
-        const nums = r
-          .map((c) => parseNumber(String(c).replace(/<[^>]+>/g, '')))
-          .filter((n) => n !== null);
-        if (nums.length >= 2) {
-          indexClose = nums[0];
-          const rawChg = String(r.find((c) => /[+-−▲▼]/.test(String(c))) || '');
-          const sign =
-            rawChg.includes('-') || rawChg.includes('−') || rawChg.includes('▼') ? -1 : 1;
-          indexChange = sign * Math.abs(nums[1]);
+  if (data && data.stat === 'OK') {
+    const tables = Array.isArray(data.tables) ? data.tables : [];
+    for (const t of tables) {
+      const rows = Array.isArray(t.data) ? t.data : [];
+      for (const r of rows) {
+        const joined = r.join(' ');
+        if (joined.includes('發行量加權股價指數')) {
+          const nums = r
+            .map((c) => parseNumber(String(c).replace(/<[^>]+>/g, '')))
+            .filter((n) => n !== null);
+          if (nums.length >= 2) {
+            indexClose = nums[0];
+            const rawChg = String(r.find((c) => /[+-−▲▼]/.test(String(c))) || '');
+            const sign =
+              rawChg.includes('-') || rawChg.includes('−') || rawChg.includes('▼') ? -1 : 1;
+            indexChange = sign * Math.abs(nums[1]);
+          }
         }
-      }
-      if (joined.includes('大盤總成交金額') || joined.includes('成交金額')) {
-        const m = joined.match(/([\d,]+(?:\.\d+)?)/);
-        if (m) {
-          const val = parseNumber(m[1]);
-          if (val !== null) turnoverYi = val > 100000 ? Number((val / 1e8).toFixed(2)) : val;
+        if (joined.includes('大盤總成交金額') || joined.includes('成交金額')) {
+          const m = joined.match(/([\d,]+(?:\.\d+)?)/);
+          if (m) {
+            const val = parseNumber(m[1]);
+            if (val !== null) turnoverYi = val > 100000 ? Number((val / 1e8).toFixed(2)) : val;
+          }
         }
       }
     }
   }
 
-  if (indexClose === null || indexChange === null || turnoverYi === null) return null;
-  return { indexClose, indexChange, turnoverYi };
+  if (indexClose === null || indexChange === null) {
+    const histIdx = await fetchTwseIndexHistByDate(dateStr);
+    if (histIdx) {
+      indexClose = indexClose ?? histIdx.indexClose;
+      indexChange = indexChange ?? histIdx.indexChange;
+    }
+  }
+
+  if (turnoverYi === null) {
+    turnoverYi = await fetchTwseTurnoverByDate(dateStr);
+  }
+
+  if (indexClose === null || turnoverYi === null) return null;
+  return {
+    indexClose,
+    indexChange: indexChange ?? 0,
+    turnoverYi,
+  };
 }
 
 async function fetchTpexStockCloseByDate(ticker, dateStr) {
