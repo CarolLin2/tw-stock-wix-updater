@@ -6,6 +6,7 @@ const TZ = 'Asia/Taipei';
 const DATA_PATH = process.env.DATA_JSON_PATH || 'data/data.json';
 const HOLIDAYS_OVERRIDE_PATH = process.env.HOLIDAYS_OVERRIDE_PATH || 'data/holidays-override.json';
 const STATUS_OUT_PATH = process.env.STATUS_OUT_PATH || 'outputs/run-status.json';
+const ALLOW_INTRADAY = process.env.ALLOW_INTRADAY === 'true';
 
 function getTaipeiDateStr(date = new Date()) {
   if (process.env.TARGET_DATE_OVERRIDE) return process.env.TARGET_DATE_OVERRIDE;
@@ -122,6 +123,54 @@ async function checkTwseCalendar(todayStr) {
   };
 }
 
+function parseIndexTextLine(bodyText, targetDateStr) {
+  const [y, m, d] = targetDateStr.split('-').map(Number);
+  const rocY = y - 1911;
+  const mm = String(m).padStart(2, '0');
+  const dd = String(d).padStart(2, '0');
+
+  const dateCandidates = [
+    `${y}/${mm}/${dd}`,
+    `${y}-${mm}-${dd}`,
+    `${y}/${m}/${d}`,
+    `${rocY}/${mm}/${dd}`,
+    `${rocY}/${m}/${d}`,
+  ];
+
+  const lines = String(bodyText || '')
+    .split(/\r?\n/)
+    .map((s) => s.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+
+  const line = lines.find(
+    (l) =>
+      dateCandidates.some((dc) => l.includes(dc)) &&
+      l.includes('收') &&
+      l.includes('漲跌') &&
+      (l.includes('金額(億)') || l.includes('金額'))
+  );
+
+  if (!line) return null;
+
+  const closeMatch = line.match(/收\s*([+-−▲▼]?\s*[\d,]+(?:\.\d+)?)/);
+  const turnoverMatch = line.match(/金額(?:\(億\))?\s*([+-−▲▼]?\s*[\d,]+(?:\.\d+)?)/);
+  const changeMatch = line.match(/漲跌\s*([+-−▲▼▽]?\s*[\d,]+(?:\.\d+)?)/);
+
+  const indexClose = closeMatch ? parseNumber(closeMatch[1].replace(/[▲△▼▽]/g, '')) : null;
+  const turnoverYi = turnoverMatch ? parseNumber(turnoverMatch[1].replace(/[▲△▼▽]/g, '')) : null;
+
+  let indexChange = null;
+  if (changeMatch) {
+    const raw = changeMatch[1].trim();
+    const sign = raw.includes('-') || raw.includes('−') || raw.includes('▼') || raw.includes('▽') ? -1 : 1;
+    const val = parseNumber(raw.replace(/[▲△▼▽+-]/g, ''));
+    if (val !== null) indexChange = sign * Math.abs(val);
+  }
+
+  if (indexClose === null || indexChange === null || turnoverYi === null) return null;
+  return { indexClose, indexChange, turnoverYi, matchedLine: line };
+}
+
 async function fetchTwseIndexFallback(todayStr) {
   const ymd = todayStr.replace(/-/g, '');
   const url = `https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=${ymd}&type=ALLBUT0999&response=json`;
@@ -172,7 +221,6 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
   }
 
   const [y, m, d] = todayStr.split('-').map(Number);
-  const rocY = y - 1911;
   const mm = String(m).padStart(2, '0');
   const dd = String(d).padStart(2, '0');
 
@@ -197,106 +245,46 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
     const page = await context.newPage();
     page.setDefaultTimeout(60000);
 
-    // --- 步驟 A：讀取加權指數 idx.php（抓不到時自動改查證交所官方備援） ---
+    // --- 步驟 A：讀取加權指數 idx.php 文字列（日期 / 收 / 金額(億) / 漲跌） ---
     for (let attempt = 1; attempt <= 2; attempt++) {
       await page.goto('https://tw.stock.yahoo.com/t/idx.php', {
         waitUntil: 'domcontentloaded',
         timeout: 60000,
       });
-      await page.waitForSelector('table', { timeout: 25000 }).catch(() => {});
-      await page.waitForTimeout(2000);
+      await page.waitForTimeout(2500);
 
-      const dayTab = page.locator('button:has-text("日"), a:has-text("日"), li:has-text("日")').first();
-      if ((await dayTab.count()) > 0) {
+      const techTab = page.locator('a:has-text("技術分析"), button:has-text("技術分析")').first();
+      if ((await techTab.count()) > 0) {
         try {
-          await dayTab.click({ timeout: 3000 });
+          await techTab.click({ timeout: 3000 });
           await page.waitForTimeout(1500);
         } catch {
-          // ignore if not clickable
+          // ignore
         }
       }
 
-      const extractedIdx = await page.evaluate(
-        ({ yStr, rocYStr, mmStr, ddStr, mStr, dStr }) => {
-          const datePatterns = [
-            `${yStr}/${mmStr}/${ddStr}`,
-            `${yStr}-${mmStr}-${ddStr}`,
-            `${rocYStr}/${mmStr}/${ddStr}`,
-            `${yStr}/${mStr}/${dStr}`,
-            `${rocYStr}/${mStr}/${dStr}`,
-          ];
-
-          const tables = Array.from(document.querySelectorAll('table'));
-          for (const table of tables) {
-            const rows = Array.from(table.querySelectorAll('tr')).map((tr) =>
-              Array.from(tr.querySelectorAll('th, td')).map((c) => c.innerText.trim())
-            );
-            const headerIdx = rows.findIndex(
-              (r) =>
-                r.some((c) => c.includes('日期')) &&
-                r.some((c) => c === '收' || c.includes('收盤')) &&
-                r.some((c) => c.includes('漲跌')) &&
-                r.some((c) => c.includes('金額'))
-            );
-            if (headerIdx === -1) continue;
-
-            const headers = rows[headerIdx];
-            const dateCol = headers.findIndex((c) => c.includes('日期'));
-            const closeCol = headers.findIndex((c) => c === '收' || c.includes('收盤'));
-            const chgCol = headers.findIndex((c) => c.includes('漲跌') && !c.includes('幅'));
-            const amtCol = headers.findIndex((c) => c.includes('金額'));
-
-            for (let i = headerIdx + 1; i < rows.length; i++) {
-              const r = rows[i];
-              if (!r[dateCol]) continue;
-              const cellDate = r[dateCol].replace(/\s+/g, '');
-              if (datePatterns.some((p) => cellDate.includes(p))) {
-                return {
-                  matchedDate: cellDate,
-                  closeRaw: r[closeCol] ?? null,
-                  changeRaw: r[chgCol] ?? null,
-                  turnoverRaw: r[amtCol] ?? null,
-                };
-              }
-            }
-          }
-          return null;
-        },
-        {
-          yStr: String(y),
-          rocYStr: String(rocY),
-          mmStr: mm,
-          ddStr: dd,
-          mStr: String(m),
-          dStr: String(d),
-        }
-      );
-
-      if (extractedIdx) {
-        const ic = parseNumber(extractedIdx.closeRaw);
-        let chgStr = String(extractedIdx.changeRaw || '').trim();
-        let sign = 1;
-        if (chgStr.includes('▼') || chgStr.includes('▽') || chgStr.includes('-')) sign = -1;
-        chgStr = chgStr.replace(/[▲△▼▽+-]/g, '');
-        const ichg = parseNumber(chgStr);
-        const iturn = parseNumber(extractedIdx.turnoverRaw);
-
-        if (ic !== null && ichg !== null && iturn !== null) {
-          result.indexClose = ic;
-          result.indexChange = sign * Math.abs(ichg);
-          result.turnoverYi = iturn;
+      const frames = [page.mainFrame(), ...page.frames()];
+      for (const frame of frames) {
+        const text = await frame.evaluate(() => document.body?.innerText || '').catch(() => '');
+        const parsed = parseIndexTextLine(text, todayStr);
+        if (parsed) {
+          result.indexClose = parsed.indexClose;
+          result.indexChange = parsed.indexChange;
+          result.turnoverYi = parsed.turnoverYi;
           break;
         }
       }
-      await page.waitForTimeout(2000);
+
+      if (result.indexClose !== null) break;
+      await page.waitForTimeout(1500);
     }
 
     if (result.indexClose === null || result.indexChange === null || result.turnoverYi === null) {
       const twseIdx = await fetchTwseIndexFallback(todayStr);
       if (twseIdx) {
-        result.indexClose = twseIdx.indexClose;
-        result.indexChange = twseIdx.indexChange;
-        result.turnoverYi = twseIdx.turnoverYi;
+        result.indexClose = result.indexClose ?? twseIdx.indexClose;
+        result.indexChange = result.indexChange ?? twseIdx.indexChange;
+        result.turnoverYi = result.turnoverYi ?? twseIdx.turnoverYi;
       }
     }
 
@@ -342,7 +330,8 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
       );
 
       const p = parseNumber(stockInfo?.priceRaw);
-      if (!stockInfo?.hasCloseLabel || !stockInfo?.hasTodayDate || p === null) {
+      const closeOk = Boolean(stockInfo?.hasCloseLabel) || ALLOW_INTRADAY;
+      if (!closeOk || !stockInfo?.hasTodayDate || p === null) {
         result.errors.push(
           `ticker:${ticker}(收盤標記=${Boolean(stockInfo?.hasCloseLabel)},今日日期=${Boolean(stockInfo?.hasTodayDate)},價=${stockInfo?.priceRaw})`
         );
