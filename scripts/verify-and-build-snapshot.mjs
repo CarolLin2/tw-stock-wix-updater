@@ -166,7 +166,8 @@ function parseIndexTextLine(bodyText, targetDateStr) {
   let indexChange = null;
   if (changeMatch) {
     const raw = changeMatch[1].trim();
-    const sign = raw.includes('-') || raw.includes('−') || raw.includes('▼') || raw.includes('▽') ? -1 : 1;
+    const sign =
+      raw.includes('-') || raw.includes('−') || raw.includes('▼') || raw.includes('▽') ? -1 : 1;
     const val = parseNumber(raw.replace(/[▲△▼▽+-]/g, ''));
     if (val !== null) indexChange = sign * Math.abs(val);
   }
@@ -201,7 +202,8 @@ async function fetchTwseIndexByDate(dateStr) {
         if (nums.length >= 2) {
           indexClose = nums[0];
           const rawChg = String(r.find((c) => /[+-−▲▼]/.test(String(c))) || '');
-          const sign = rawChg.includes('-') || rawChg.includes('−') || rawChg.includes('▼') ? -1 : 1;
+          const sign =
+            rawChg.includes('-') || rawChg.includes('−') || rawChg.includes('▼') ? -1 : 1;
           indexChange = sign * Math.abs(nums[1]);
         }
       }
@@ -232,7 +234,6 @@ async function fetchTpexStockCloseByDate(ticker, dateStr) {
   for (const t of tables) {
     for (const row of t.data || []) {
       if (String(row[0] || '').trim() === String(ticker).trim()) {
-        // 櫃買日報欄位：代號, 名稱, 收盤, ...
         const price = parseNumber(String(row[2] || '').replace(/<[^>]+>/g, ''));
         if (price !== null) return price;
       }
@@ -378,4 +379,249 @@ async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
     if (result.turnoverYi === null) result.errors.push('turnoverYi');
 
     const quoteUrlMap = {
-      '3211': '
+      '3211': 'https://tw.stock.yahoo.com/quote/3211.TWO',
+      '7867': 'https://tw.stock.yahoo.com/quote/7867.TW',
+    };
+
+    for (const ticker of requiredTickers) {
+      const qUrl = quoteUrlMap[ticker] || `https://tw.stock.yahoo.com/quote/${ticker}.TW`;
+      await page.goto(qUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await page.waitForTimeout(3000);
+
+      const stockInfo = await page.evaluate(
+        ({ yStr, mmStr, ddStr, mStr, dStr }) => {
+          const mainEl = document.querySelector('#main-0-QuoteHeader-Proxy') || document.body;
+          const fullText = mainEl.innerText || '';
+          const hasCloseLabel = fullText.includes('收盤');
+          const hasTodayDate =
+            fullText.includes(`${yStr}/${mmStr}/${ddStr}`) ||
+            fullText.includes(`${yStr}/${mStr}/${dStr}`) ||
+            fullText.includes(`${mmStr}/${ddStr}`);
+
+          const bigPriceEl =
+            mainEl.querySelector('span[class*="fz(32px)"]') ||
+            mainEl.querySelector('[class*="Fz(32px)"]');
+          const priceRaw = bigPriceEl ? bigPriceEl.innerText.trim() : null;
+
+          return { hasCloseLabel, hasTodayDate, priceRaw };
+        },
+        {
+          yStr: String(y),
+          mmStr: mm,
+          ddStr: dd,
+          mStr: String(m),
+          dStr: String(d),
+        }
+      );
+
+      const p = parseNumber(stockInfo?.priceRaw);
+      const closeOk = Boolean(stockInfo?.hasCloseLabel) || ALLOW_INTRADAY;
+      if (!closeOk || !stockInfo?.hasTodayDate || p === null) {
+        result.errors.push(
+          `ticker:${ticker}(收盤標記=${Boolean(stockInfo?.hasCloseLabel)},今日日期=${Boolean(stockInfo?.hasTodayDate)},價=${stockInfo?.priceRaw})`
+        );
+      } else {
+        result.stocks[ticker] = p;
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+
+  return result;
+}
+
+function buildUpdatedHoldings(prevHoldings, prevDate, targetDateStr, stockPrices) {
+  const isNewMonth = prevDate && prevDate.slice(0, 7) !== targetDateStr.slice(0, 7);
+
+  return prevHoldings.map((h) => {
+    const ticker = String(h.ticker || '').trim();
+    const endingShares = Number(h.endingShares ?? 0);
+
+    if (endingShares <= 0) {
+      return { ...h };
+    }
+
+    const nextClose = stockPrices[ticker];
+    const costTotal = Number(h.costTotal ?? 0);
+    const averageCost = Number((costTotal / endingShares).toFixed(5));
+
+    const cumulativePrevious = isNewMonth
+      ? Number(h.totalValue ?? h.estimatedProfit ?? h.cumulativePrevious ?? 0)
+      : Number(h.cumulativePrevious ?? 0);
+
+    const estimatedProfit = Math.round((nextClose - averageCost) * endingShares);
+    const monthValue =
+      h.investmentStatus === '未實現'
+        ? Math.round(estimatedProfit - cumulativePrevious)
+        : Number(h.monthValue ?? 0);
+    const totalValue = Math.round(monthValue + cumulativePrevious);
+
+    return {
+      ...h,
+      openingShares: isNewMonth ? endingShares : h.openingShares,
+      stockDividendShares: isNewMonth ? null : h.stockDividendShares,
+      purchasedShares: isNewMonth ? null : h.purchasedShares,
+      soldShares: isNewMonth ? null : h.soldShares,
+      salePrice: isNewMonth ? null : h.salePrice,
+      feesTax: isNewMonth ? null : h.feesTax,
+      realizedProfit: isNewMonth ? null : h.realizedProfit,
+      averageCost,
+      close: nextClose,
+      estimatedProfit,
+      monthValue,
+      cumulativePrevious,
+      totalValue,
+    };
+  });
+}
+
+async function writeStatus(statusObj) {
+  await fs.mkdir(path.dirname(STATUS_OUT_PATH), { recursive: true });
+  await fs.writeFile(STATUS_OUT_PATH, `${JSON.stringify(statusObj, null, 2)}\n`, 'utf8');
+}
+
+async function main() {
+  const todayTaipeiStr = getTodayTaipeiDateStr();
+  const targetDateStr = getTargetDateStr();
+  const isHistoricalReplay = targetDateStr < todayTaipeiStr;
+  const updatedAt = getTaipeiIsoTimestamp();
+
+  const rawData = await fs.readFile(DATA_PATH, 'utf8');
+  const baseData = JSON.parse(rawData);
+
+  let cal;
+  try {
+    cal = await checkTwseCalendar(targetDateStr);
+  } catch (err) {
+    await writeStatus({
+      ok: false,
+      skipped: false,
+      date: targetDateStr,
+      reason: `交易日曆核實失敗: ${err.message}`,
+    });
+    console.error(`[FAIL] ${targetDateStr} 交易日曆核實失敗: ${err.message}`);
+    process.exit(1);
+  }
+
+  if (!cal.isTradingDay) {
+    await writeStatus({
+      ok: true,
+      skipped: true,
+      date: targetDateStr,
+      isTradingDay: false,
+      isMonthLastTradingDay: false,
+      reason: '該日為非交易日或休市日，不修改網站，保留最近一次成功交易日資料。',
+    });
+    console.log(`[SKIP] ${targetDateStr} 非交易日/休市日，保持網站不變。`);
+    return;
+  }
+
+  const activeHoldings = (baseData.holdings || []).filter((h) => Number(h.endingShares ?? 0) > 0);
+  const requiredTickers = activeHoldings.map((h) => String(h.ticker).trim());
+
+  let scraped;
+  try {
+    scraped = isHistoricalReplay
+      ? await fetchHistoricalOfficialQuotes(targetDateStr, requiredTickers)
+      : await scrapeYahooWithPlaywright(targetDateStr, requiredTickers);
+  } catch (err) {
+    await writeStatus({
+      ok: false,
+      skipped: false,
+      date: targetDateStr,
+      reason: `行情核實異常: ${err.message}`,
+    });
+    console.error(`[FAIL] ${targetDateStr} 行情核實異常: ${err.message}`);
+    process.exit(1);
+  }
+
+  if (scraped.errors.length > 0) {
+    await writeStatus({
+      ok: false,
+      skipped: false,
+      date: targetDateStr,
+      missingFields: scraped.errors,
+      reason: '部分行情欄位未能核實或非最終收盤值，網站保持不變。',
+    });
+    console.error(`[FAIL] ${targetDateStr} 未能核實欄位: ${scraped.errors.join(', ')}`);
+    process.exit(1);
+  }
+
+  let sheets = Array.isArray(baseData.sheets) ? [...baseData.sheets] : [];
+  if (sheets.length === 0 && baseData.date) {
+    sheets.push({
+      date: baseData.date,
+      indexClose: baseData.indexClose,
+      indexChange: baseData.indexChange,
+      turnoverYi: baseData.turnoverYi,
+      updatedAt: baseData.updatedAt ?? null,
+      holdings: structuredClone(baseData.holdings || []),
+    });
+  }
+
+  const priorSheets = sheets
+    .filter((s) => s && s.date < targetDateStr)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const refSnap = priorSheets.length > 0 ? priorSheets[priorSheets.length - 1] : baseData;
+
+  const updatedHoldings = buildUpdatedHoldings(
+    refSnap.holdings || baseData.holdings || [],
+    refSnap.date || baseData.date,
+    targetDateStr,
+    scraped.stocks
+  );
+
+  const daySnapshot = {
+    date: targetDateStr,
+    indexClose: scraped.indexClose,
+    indexChange: scraped.indexChange,
+    turnoverYi: scraped.turnoverYi,
+    updatedAt,
+    holdings: updatedHoldings,
+  };
+
+  const existingIdx = sheets.findIndex((s) => s && s.date === targetDateStr);
+  if (existingIdx >= 0) {
+    sheets[existingIdx] = daySnapshot;
+  } else {
+    sheets.push(daySnapshot);
+  }
+
+  sheets.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+
+  const nextData = {
+    ...baseData,
+    date: targetDateStr,
+    indexClose: scraped.indexClose,
+    indexChange: scraped.indexChange,
+    turnoverYi: scraped.turnoverYi,
+    updatedAt,
+    holdings: updatedHoldings,
+    sheets,
+  };
+
+  await fs.writeFile(DATA_PATH, `${JSON.stringify(nextData, null, 2)}\n`, 'utf8');
+
+  await writeStatus({
+    ok: true,
+    skipped: false,
+    date: targetDateStr,
+    mode: isHistoricalReplay ? 'historical-official' : 'live-yahoo',
+    isTradingDay: true,
+    isMonthLastTradingDay: cal.isMonthLastTradingDay,
+    monthTradingDays: cal.monthTradingDays,
+    quotes: {
+      indexClose: scraped.indexClose,
+      indexChange: scraped.indexChange,
+      turnoverYi: scraped.turnoverYi,
+      stocks: scraped.stocks,
+    },
+  });
+
+  console.log(
+    `[OK] ${targetDateStr} (${isHistoricalReplay ? '歷史官方' : '當日核實'}) 完成：加權=${scraped.indexClose} (${scraped.indexChange}), 成交值=${scraped.turnoverYi}億, 股價=${JSON.stringify(scraped.stocks)}, 月底最後交易日=${cal.isMonthLastTradingDay}`
+  );
+}
+
+main();
