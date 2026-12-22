@@ -5,6 +5,10 @@ on:
     - cron: '45 6 * * 1-5'
   workflow_dispatch:
     inputs:
+      target_dates:
+        description: '補資料用：填 YYYY-MM-DD（可多個用逗號隔開，留空則抓今天）'
+        required: false
+        default: ''
       force_month_end_excel:
         description: '是否強制立即測試產出當月 Excel 檔 (true/false)'
         required: false
@@ -33,8 +37,21 @@ jobs:
       - run: |
           npm install
           npx playwright install --with-deps chromium
-      - name: 1. 核實證交所交易日曆與 Yahoo 收盤行情並更新 data.json
-        run: node scripts/verify-and-build-snapshot.mjs
+      - name: 1. 核實證交所交易日曆與收盤行情並更新 data.json（支援補齊日期）
+        env:
+          TARGET_DATES_INPUT: ${{ github.event.inputs.target_dates }}
+        run: |
+          if [ -z "$TARGET_DATES_INPUT" ]; then
+            node scripts/verify-and-build-snapshot.mjs
+          else
+            IFS=',' read -ra DATES <<< "$TARGET_DATES_INPUT"
+            for raw_d in "${DATES[@]}"; do
+              d=$(echo "$raw_d" | xargs)
+              [ -z "$d" ] && continue
+              echo "=== 補齊日期: $d ==="
+              TARGET_DATE_OVERRIDE="$d" node scripts/verify-and-build-snapshot.mjs
+            done
+          fi
       - name: 2. 發布 data.json 至 Wix 網站
         continue-on-error: true
         env:
