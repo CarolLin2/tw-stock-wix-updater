@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>台畜敦南公司｜股票買賣記錄</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+      color: #111;
+      background: #fff;
+      margin: 0;
+      padding: 24px 28px 48px;
+    }
+    .container {
+      max-width: 1520px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 26px;
+      font-weight: 500;
+      margin: 0 0 12px 0;
+      letter-spacing: 0.5px;
+    }
+    .divider {
+      border: 0;
+      border-top: 1px solid #e0e0e0;
+      margin: 10px 0 14px;
+    }
+    .summary-bar {
+      font-size: 18px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 22px;
+      align-items: baseline;
+    }
+    .summary-bar .val {
+      font-size: 20px;
+      font-weight: 500;
+    }
+    .meta-line {
+      font-size: 12.5px;
+      color: #666;
+      margin: 10px 0 18px;
+    }
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 16px 0 8px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .section-title {
+      font-size: 18px;
+      font-weight: 500;
+    }
+    .month-picker {
+      font-size: 13px;
+      color: #444;
+    }
+    .month-picker select {
+      font-size: 13px;
+      padding: 4px 8px;
+      border: 1px solid #bbb;
+      border-radius: 4px;
+      background: #fff;
+    }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 1180px;
+    }
+    th, td {
+      border: 1px solid #666;
+      padding: 7px 8px;
+      text-align: right;
+      white-space: nowrap;
+    }
+    th {
+      text-align: center;
+      font-weight: 500;
+      background: #fff;
+      line-height: 1.45;
+    }
+    /* 外框與區塊粗黑線，還原原本帳本視覺 */
+    thead tr:first-child th { border-top: 2px solid #000; }
+    tbody tr td:first-child, thead th:first-child { border-left: 2px solid #000; }
+    tbody tr td:last-child, thead tr:first-child th:last-child { border-right: 2px solid #000; }
+    .group-left { border-left: 2px solid #000 !important; }
+    .group-right { border-right: 2px solid #000 !important; }
+    .row-total td {
+      border-top: 1.5px solid #000;
+      border-bottom: 2px solid #000;
+      font-weight: 500;
+    }
+    tbody tr:last-child td.summary-side {
+      border-bottom: 2px solid #000;
+    }
+    td.empty-after-total {
+      border: none !important;
+    }
+    .text-left { text-align: left; }
+    .text-center { text-align: center; }
+    .neg { color: #c92a2a; }
+    .pos { color: #111; }
+    .change-up { color: #c92a2a; }
+    .change-down { color: #2b8a3e; }
+    .sub-note { color: #c92a2a; font-size: 12px; display: block; }
+
+    /* 下方日期分頁籤 */
+    .tabs-bar {
+      margin-top: 14px;
+      background: #f3f3f3;
+      border: 1px solid #ddd;
+      padding: 6px 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tab-btn {
+      border: 1px solid #ccc;
+      background: #eaeaea;
+      color: #333;
+      font-size: 13px;
+      padding: 5px 14px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .tab-btn:hover {
+      background: #dfdfdf;
+    }
+    .tab-btn.active {
+      background: #fff;
+      color: #0b7a5c;
+      font-weight: 700;
+      border-color: #bbb;
+      border-bottom: 2px solid #0b7a5c;
+    }
+    .footer-note {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #666;
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    .footer-note a {
+      color: #1a56db;
+      text-decoration: underline;
+    }
+    .status-box {
+      padding: 24px;
+      font-size: 15px;
+      color: #444;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="app" class="status-box">正在載入最新收盤資料...</div>
+  </div>
+
+  <script>
+    const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+
+    function toRocParts(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const rocYear = y - 1911;
+      const dt = new Date(y, m - 1, d);
+      const wk = WEEKDAYS[dt.getDay()];
+      return {
+        rocYear,
+        month: m,
+        day: d,
+        mm: String(m).padStart(2, '0'),
+        dd: String(d).padStart(2, '0'),
+        ym: `${y}-${String(m).padStart(2, '0')}`,
+        weekday: wk
+      };
+    }
+
+    function fmtInt(val, showZero = false) {
+      if (val === null || val === undefined || val === '') return '';
+      const num = Number(val);
+      if (Number.isNaN(num)) return '';
+      if (num === 0 && !showZero) return '';
+      return Math.round(num).toLocaleString('en-US');
+    }
+
+    function fmtDec(val, digits = 2) {
+      if (val === null || val === undefined || val === '') return '';
+      const num = Number(val);
+      if (Number.isNaN(num)) return '';
+      return num.toLocaleString('en-US', {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      });
+    }
+
+    function fmtPrice(val) {
+      if (val === null || val === undefined || val === '') return '';
+      const num = Number(val);
+      if (Number.isNaN(num)) return '';
+      return num.toLocaleString('en-US', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function fmtCost(val) {
+      if (val === null || val === undefined || val === '') return '';
+      const num = Number(val);
+      if (Number.isNaN(num) || num === 0) return '0';
+      return num.toLocaleString('en-US', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 5
+      });
+    }
+
+    function clsProfit(val) {
+      const num = Number(val);
+      if (!Number.isNaN(num) && num < 0) return 'neg';
+      return 'pos';
+    }
+
+    async function loadData() {
+      const app = document.getElementById('app');
+      try {
+        const res = await fetch(`./data/data.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const raw = await res.json();
+
+        // 整理所有歷史工作表並依日期排序
+        const sheetMap = new Map();
+        if (Array.isArray(raw.sheets)) {
+          for (const s of raw.sheets) {
+            if (s && s.date) sheetMap.set(s.date, { ...s });
+          }
+        }
+        if (raw.date) {
+          sheetMap.set(raw.date, {
+            date: raw.date,
+            indexClose: raw.indexClose,
+            indexChange: raw.indexChange,
+            turnoverYi: raw.turnoverYi,
+            updatedAt: raw.updatedAt,
+            holdings: raw.holdings || []
+          });
+        }
+
+        const allSheets = Array.from(sheetMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+
+        // 自動校正指數漲跌正負號（若與前一日收盤差額方向相反則補上正負號）
+        for (let i = 1; i < allSheets.length; i++) {
+          const prev = allSheets[i - 1];
+          const curr = allSheets[i];
+          if (typeof prev.indexClose === 'number' && typeof curr.indexClose === 'number' && typeof curr.indexChange === 'number') {
+            const diff = Number((curr.indexClose - prev.indexClose).toFixed(2));
+            if (Math.abs(Math.abs(diff) - Math.abs(curr.indexChange)) < 1.5) {
+              curr.indexChange = diff;
+            }
+          }
+        }
+
+        const months = Array.from(new Set(allSheets.map(s => s.date.slice(0, 7)))).sort().reverse();
+        let currentDate = raw.date || allSheets[allSheets.length - 1]?.date;
+        let currentMonth = currentDate.slice(0, 7);
+
+        function render() {
+          const monthSheets = allSheets
+            .filter(s => s.date.startsWith(currentMonth))
+            .sort((a, b) => b.date.localeCompare(a.date)); // 分頁由新到舊排列，與原本 1207, 1204... 一致
+
+          let activeSheet = monthSheets.find(s => s.date === currentDate) || monthSheets[0];
+          if (!activeSheet) return;
+          currentDate = activeSheet.date;
+
+          const p = toRocParts(activeSheet.date);
+          const changeNum = Number(activeSheet.indexChange || 0);
+          const changeSign = changeNum > 0 ? '+' : '';
+          const changeText = `${changeSign}${fmtDec(changeNum, 2)}`;
+          const changeClass = changeNum < 0 ? 'neg' : (changeNum > 0 ? 'change-up' : '');
+
+          const holdings = activeSheet.holdings || [];
+          let sumRealized = 0;
+          let sumCostTotal = 0;
+          let sumEstProfit = 0;
+
+          holdings.forEach(h => {
+            sumRealized += Number(h.realizedProfit || 0);
+            sumCostTotal += Number(h.costTotal || 0);
+            sumEstProfit += Number(h.estimatedProfit || 0);
+          });
+
+          const rowsHtml = holdings.map(h => {
+            const perShareSale = (h.salePrice && h.soldShares)
+              ? fmtPrice(h.salePrice / h.soldShares)
+              : '';
+            return `
+              <tr>
+                <td class="text-left">${h.name}(${h.ticker})</td>
+                <td>${fmtCost(h.averageCost)}</td>
+                <td class="group-left">${fmtInt(h.openingShares, true)}</td>
+                <td>${fmtInt(h.stockDividendShares)}</td>
+                <td>${fmtInt(h.purchasedShares)}</td>
+                <td>${fmtInt(h.soldShares)}</td>
+                <td class="group-right">${fmtInt(h.endingShares, true)}</td>
+                <td>${perShareSale}</td>
+                <td>${fmtInt(h.feesTax)}</td>
+                <td class="group-right ${clsProfit(h.realizedProfit)}">${h.realizedProfit !== null && h.realizedProfit !== undefined ? fmtInt(h.realizedProfit, true) : ''}</td>
+                <td>${fmtInt(h.costTotal, true)}</td>
+                <td>${fmtPrice(h.close)}</td>
+                <td class="group-right ${clsProfit(h.estimatedProfit)}">${fmtInt(h.estimatedProfit, true)}</td>
+                <td class="text-center summary-side">${h.investmentStatus || ''}</td>
+                <td class="summary-side ${clsProfit(h.monthValue)}">${fmtInt(h.monthValue, true)}</td>
+                <td class="summary-side ${clsProfit(h.cumulativePrevious)}">${fmtInt(h.cumulativePrevious, true)}</td>
+                <td class="summary-side ${clsProfit(h.totalValue)}">${fmtInt(h.totalValue, true)}</td>
+              </tr>
+            `;
+          }).join('');
+
+          const monthOptions = months.map(m => {
+            const [yy, mm] = m.split('-').map(Number);
+            return `<option value="${m}" ${m === currentMonth ? 'selected' : ''}>${yy - 1911}年 ${String(mm).padStart(2, '0')}月</option>`;
+          }).join('');
+
+          const tabsHtml = monthSheets.map(s => {
+            const sp = toRocParts(s.date);
+            const label = `${sp.mm}${sp.dd}`;
+            return `<button class="tab-btn ${s.date === currentDate ? 'active' : ''}" data-date="${s.date}">${label}</button>`;
+          }).join('');
+
+          app.className = '';
+          app.innerHTML = `
+            <h1>台畜敦南公司 - 股票買賣記錄 - ${p.rocYear}年 ${p.month}月</h1>
+            <hr class="divider">
+            <div class="summary-bar">
+              <div>日期: <strong>${p.rocYear}年 ${p.mm}月${p.dd}日 ( ${p.weekday} )</strong></div>
+              <div>本日加權指數 → <span class="val">${fmtDec(activeSheet.indexClose, 2)}</span> &nbsp;<span class="val ${changeClass}">${changeText}</span></div>
+              <div>本日成交值(億元) → <span class="val">${fmtDec(activeSheet.turnoverYi, 2)}</span></div>
+            </div>
+            <hr class="divider">
+            <div class="meta-line">
+              行情日期：${p.rocYear}年 ${p.mm}月${p.dd}日（${p.weekday}）｜更新時間：${activeSheet.updatedAt || '歷史快照'}（台北時間）
+            </div>
+
+            <div class="section-header">
+              <div class="section-title">A:以交易目的之金融商品(平時損益準備入損益表)</div>
+              <div class="month-picker">
+                切換月份：<select id="monthSelect">${monthOptions}</select>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th rowspan="2">股票名稱</th>
+                    <th rowspan="2">每股成本<span class="sub-note">(考慮股票股利)</span></th>
+                    <th colspan="5" class="group-left group-right">本日股數異動</th>
+                    <th colspan="3" class="group-right">本日出售(損)益計算</th>
+                    <th colspan="3" class="group-right">未實現(出售)股票訊息</th>
+                    <th rowspan="2">投資損益</th>
+                    <th rowspan="2">本月</th>
+                    <th rowspan="2">累計至<br>上期</th>
+                    <th rowspan="2">合計</th>
+                  </tr>
+                  <tr>
+                    <th class="group-left">期初</th>
+                    <th>+ 股票股利</th>
+                    <th>+ 購買</th>
+                    <th>- 出售</th>
+                    <th class="group-right">= 期末</th>
+                    <th>售價<br>(每股)</th>
+                    <th>手續費+<br>證交稅</th>
+                    <th class="group-right">本日出售<br>(損)益</th>
+                    <th>(未出售股票)<br>成本合計</th>
+                    <th>本日收盤<br>價</th>
+                    <th class="group-right">預估損益</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rowsHtml}
+                  <tr class="row-total">
+                    <td class="text-left">合計</td>
+                    <td></td>
+                    <td class="group-left"></td>
+                    <td></td>
+                    <td></td>
+                    <td></td>
+                    <td class="group-right"></td>
+                    <td></td>
+                    <td></td>
+                    <td class="group-right ${clsProfit(sumRealized)}">${fmtInt(sumRealized, true)}</td>
+                    <td>${fmtInt(sumCostTotal, true)}</td>
+                    <td></td>
+                    <td class="group-right ${clsProfit(sumEstProfit)}">${fmtInt(sumEstProfit, true)}</td>
+                    <td class="empty-after-total" colspan="4"></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="tabs-bar" id="tabsBar">${tabsHtml}</div>
+
+            <div class="footer-note">
+              <span>市場行情來源：Yahoo 股市 / 證交所｜收盤後自動更新</span>
+              <span>成交值依加權指數頁面「金額(億)」欄位</span>
+              <a href="https://tw.stock.yahoo.com/t/idx.php" target="_blank" rel="noopener">查看 Yahoo 加權指數</a>
+            </div>
+          `;
+
+          document.getElementById('monthSelect').addEventListener('change', (e) => {
+            currentMonth = e.target.value;
+            const firstInMonth = allSheets
+              .filter(s => s.date.startsWith(currentMonth))
+              .sort((a, b) => b.date.localeCompare(a.date))[0];
+            if (firstInMonth) currentDate = firstInMonth.date;
+            render();
+          });
+
+          document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              currentDate = btn.getAttribute('data-date');
+              render();
+            });
+          });
+        }
+
+        render();
+      } catch (err) {
+        app.innerHTML = `讀取 data/data.json 失敗（${err.message}）。請確認檔案存在且 GitHub Pages 已完成部署。`;
+      }
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
