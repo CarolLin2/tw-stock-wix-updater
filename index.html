@@ -14,21 +14,9 @@
       margin: 0;
       padding: 24px 28px 48px;
     }
-    .container {
-      max-width: 1560px;
-      margin: 0 auto;
-    }
-    h1 {
-      font-size: 26px;
-      font-weight: 500;
-      margin: 0 0 12px 0;
-      letter-spacing: 0.5px;
-    }
-    .divider {
-      border: 0;
-      border-top: 1px solid #e0e0e0;
-      margin: 10px 0 14px;
-    }
+    .container { max-width: 1560px; margin: 0 auto; }
+    h1 { font-size: 26px; font-weight: 500; margin: 0 0 12px 0; letter-spacing: 0.5px; }
+    .divider { border: 0; border-top: 1px solid #e0e0e0; margin: 10px 0 14px; }
     .summary-bar {
       font-size: 18px;
       margin-bottom: 10px;
@@ -37,15 +25,8 @@
       gap: 22px;
       align-items: baseline;
     }
-    .summary-bar .val {
-      font-size: 20px;
-      font-weight: 500;
-    }
-    .meta-line {
-      font-size: 12.5px;
-      color: #666;
-      margin: 10px 0 18px;
-    }
+    .summary-bar .val { font-size: 20px; font-weight: 500; }
+    .meta-line { font-size: 12.5px; color: #666; margin: 10px 0 18px; }
     .section-header {
       display: flex;
       justify-content: space-between;
@@ -54,20 +35,9 @@
       flex-wrap: wrap;
       gap: 10px;
     }
-    .section-title {
-      font-size: 18px;
-      font-weight: 500;
-    }
-    .toolbar-right {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .month-picker {
-      font-size: 13px;
-      color: #444;
-    }
+    .section-title { font-size: 18px; font-weight: 500; }
+    .toolbar-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .month-picker { font-size: 13px; color: #444; }
     .month-picker select {
       font-size: 13px;
       padding: 5px 8px;
@@ -85,42 +55,22 @@
       font-family: inherit;
       cursor: pointer;
     }
-    .excel-btn:hover {
-      background: #09634a;
-    }
-    .excel-btn:disabled {
-      opacity: 0.65;
-      cursor: wait;
-    }
-    .table-wrap {
-      width: 100%;
-      overflow-x: auto;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-      min-width: 1240px;
-    }
+    .excel-btn:hover { background: #09634a; }
+    .excel-btn:disabled { opacity: 0.65; cursor: wait; }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 1240px; }
     th, td {
       border: 1px solid #666;
       padding: 7px 8px;
       text-align: right;
       white-space: nowrap;
     }
-    th {
-      text-align: center;
-      font-weight: 500;
-      background: #fff;
-      line-height: 1.45;
-    }
+    th { text-align: center; font-weight: 500; background: #fff; line-height: 1.45; }
     thead tr:first-child th:not(.col-gap) { border-top: 2px solid #000; }
     tbody tr td:first-child, thead th:first-child { border-left: 2px solid #000; }
     tbody tr td:last-child, thead tr:first-child th:last-child { border-right: 2px solid #000; }
     .group-left { border-left: 2px solid #000 !important; }
     .group-right { border-right: 2px solid #000 !important; }
-
-    /* 中間空白分隔欄（切開左方股票明細表與右方投資損益彙總表） */
     th.col-gap, td.col-gap {
       width: 18px;
       min-width: 18px;
@@ -132,26 +82,19 @@
       border-left: 2px solid #000 !important;
       border-right: 2px solid #000 !important;
     }
-
     .row-total td:not(.col-gap) {
       border-top: 1.5px solid #000;
       border-bottom: 2px solid #000;
       font-weight: 500;
     }
-    .row-total td.summary-side {
-      font-weight: 400;
-    }
-    td.summary-blank {
-      border-top: 1px solid #666;
-      border-bottom: 1px solid #666;
-    }
+    .row-total td.summary-side { font-weight: 400; }
+    td.summary-blank { border-top: 1px solid #666; border-bottom: 1px solid #666; }
     .text-left { text-align: left; }
     .text-center { text-align: center; }
     .neg { color: #c92a2a; }
     .pos { color: #111; }
     .change-up { color: #c92a2a; }
     .sub-note { color: #c92a2a; font-size: 12px; display: block; }
-
     .tabs-bar {
       margin-top: 14px;
       background: #f3f3f3;
@@ -170,9 +113,7 @@
       border-radius: 3px;
       cursor: pointer;
     }
-    .tab-btn:hover {
-      background: #dfdfdf;
-    }
+    .tab-btn:hover { background: #dfdfdf; }
     .tab-btn.active {
       background: #fff;
       color: #0b7a5c;
@@ -188,15 +129,8 @@
       gap: 18px;
       flex-wrap: wrap;
     }
-    .footer-note a {
-      color: #1a56db;
-      text-decoration: underline;
-    }
-    .status-box {
-      padding: 24px;
-      font-size: 15px;
-      color: #444;
-    }
+    .footer-note a { color: #1a56db; text-decoration: underline; }
+    .status-box { padding: 24px; font-size: 15px; color: #444; }
   </style>
 </head>
 <body>
@@ -214,9 +148,7 @@
       const dt = new Date(y, m - 1, d);
       const wk = WEEKDAYS[dt.getDay()];
       return {
-        rocYear,
-        month: m,
-        day: d,
+        rocYear, month: m, day: d,
         mm: String(m).padStart(2, '0'),
         dd: String(d).padStart(2, '0'),
         ym: `${y}-${String(m).padStart(2, '0')}`,
@@ -246,20 +178,14 @@
       if (val === null || val === undefined || val === '') return '';
       const num = Number(val);
       if (Number.isNaN(num)) return '';
-      return num.toLocaleString('en-US', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2
-      });
+      return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     }
 
     function fmtCost(val) {
       if (val === null || val === undefined || val === '') return '';
       const num = Number(val);
       if (Number.isNaN(num) || num === 0) return '0';
-      return num.toLocaleString('en-US', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 5
-      });
+      return num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 5 });
     }
 
     function clsProfit(val) {
@@ -268,9 +194,6 @@
       return 'pos';
     }
 
-    /**
-     * 校正特定日期後的成本折讓調整（2026-12-04 起順達折讓手續費 1,051 元，公式 =8950314-1051）
-     */
     function applyCostAdjustments(allSheets) {
       for (const s of allSheets) {
         if (!s || !Array.isArray(s.holdings)) continue;
@@ -278,16 +201,15 @@
           const copy = { ...h };
           const ticker = String(copy.ticker || '').trim();
           const endS = Number(copy.endingShares ?? 0);
-
           if (
             s.date >= '2026-12-04' &&
             ticker === '3211' &&
             endS === 31000 &&
             (Number(copy.costTotal) === 8950314 || Number(copy.costTotal) === 8949263)
           ) {
-            copy.costTotal = 8950314 - 1051; // 8,949,263
+            copy.costTotal = 8950314 - 1051;
             copy.costFormula = '8950314-1051';
-            copy.averageCost = Number((copy.costTotal / endS).toFixed(5)); // 288.6859
+            copy.averageCost = Number((copy.costTotal / endS).toFixed(5));
             if (copy.close !== null && copy.close !== undefined) {
               copy.estimatedProfit = Math.round((Number(copy.close) - copy.averageCost) * endS);
             }
@@ -307,18 +229,12 @@
         const holdings = s.holdings || [];
         let daySaleProfit = 0;
         let dayEstProfit = 0;
-
         for (const h of holdings) {
           daySaleProfit += Number(h.realizedProfit || 0);
-          if (Number(h.endingShares ?? 0) > 0) {
-            dayEstProfit += Number(h.estimatedProfit || 0);
-          }
+          if (Number(h.endingShares ?? 0) > 0) dayEstProfit += Number(h.estimatedProfit || 0);
         }
 
-        let realizedPrev = 0;
-        let realizedMonth = 0;
-        let unrealizedPrev = 0;
-
+        let realizedPrev = 0, realizedMonth = 0, unrealizedPrev = 0;
         if (!prevDate) {
           if (s.ledgerSummary) {
             realizedPrev = Number(s.ledgerSummary.realized?.cumulativePrevious ?? 0);
@@ -334,7 +250,6 @@
         } else {
           const isNewYear = s.date.slice(0, 4) !== prevDate.slice(0, 4);
           const isNewMonth = s.date.slice(0, 7) !== prevDate.slice(0, 7);
-
           if (isNewYear) {
             realizedPrev = 0;
             realizedMonth = daySaleProfit;
@@ -355,26 +270,15 @@
         const unrealizedTotal = unrealizedMonth + unrealizedPrev;
 
         const summary = {
-          daySaleProfit,
-          dayEstProfit,
-          realized: {
-            monthValue: realizedMonth,
-            cumulativePrevious: realizedPrev,
-            totalValue: realizedTotal
-          },
-          unrealized: {
-            monthValue: unrealizedMonth,
-            cumulativePrevious: unrealizedPrev,
-            totalValue: unrealizedTotal
-          }
+          daySaleProfit, dayEstProfit,
+          realized: { monthValue: realizedMonth, cumulativePrevious: realizedPrev, totalValue: realizedTotal },
+          unrealized: { monthValue: unrealizedMonth, cumulativePrevious: unrealizedPrev, totalValue: unrealizedTotal }
         };
-
         ledgerMap.set(s.date, summary);
         prevDate = s.date;
         prevRealized = summary.realized;
         prevUnrealized = summary.unrealized;
       }
-
       return ledgerMap;
     }
 
@@ -388,9 +292,7 @@
       }
       while (c.firstChild) c.removeChild(c.firstChild);
       c.removeAttribute('t');
-      if (styleIdx !== null && styleIdx !== undefined && styleIdx !== '') {
-        c.setAttribute('s', String(styleIdx));
-      }
+      if (styleIdx) c.setAttribute('s', String(styleIdx));
 
       if (opts.formula) {
         const f = doc.createElementNS(NS_MAIN, 'f');
@@ -405,9 +307,7 @@
         c.setAttribute('t', 'inlineStr');
         const isEl = doc.createElementNS(NS_MAIN, 'is');
         const tEl = doc.createElementNS(NS_MAIN, 't');
-        if (/^\s|\s$/.test(String(opts.text))) {
-          tEl.setAttribute('xml:space', 'preserve');
-        }
+        if (/^\s|\s$/.test(String(opts.text))) tEl.setAttribute('xml:space', 'preserve');
         tEl.textContent = String(opts.text);
         isEl.appendChild(tEl);
         c.appendChild(isEl);
@@ -432,9 +332,7 @@
       }
 
       const p = toRocParts(daySheet.date);
-      const r1 = getRow(1);
-      const r2 = getRow(2);
-
+      const r1 = getRow(1), r2 = getRow(2);
       setXmlCell(doc, r1, 'A', 1, '1', { text: `台畜敦南公司 - 股票買賣記錄 - ${p.rocYear}年 ${p.month}月` });
       setXmlCell(doc, r2, 'A', 2, '52', { text: `日期: ${p.rocYear}年 ${p.mm}月${p.dd}日 ( ${p.weekday} )` });
       setXmlCell(doc, r2, 'E', 2, '57', { number: daySheet.indexClose });
@@ -457,20 +355,14 @@
             const newR = oldR + extraRows;
             r.setAttribute('r', String(newR));
             Array.from(r.getElementsByTagNameNS(NS_MAIN, 'c')).forEach(c => {
-              const oldRef = c.getAttribute('r') || '';
-              const colPart = oldRef.replace(/\d+$/, '');
+              const colPart = (c.getAttribute('r') || '').replace(/\d+$/, '');
               c.setAttribute('r', `${colPart}${newR}`);
             });
           }
         });
-
-        const merges = Array.from(doc.getElementsByTagNameNS(NS_MAIN, 'mergeCell'));
-        merges.forEach(m => {
-          if (m.getAttribute('ref') === 'J13:N14') {
-            m.setAttribute('ref', `J${13 + extraRows}:N${14 + extraRows}`);
-          }
+        Array.from(doc.getElementsByTagNameNS(NS_MAIN, 'mergeCell')).forEach(m => {
+          if (m.getAttribute('ref') === 'J13:N14') m.setAttribute('ref', `J${13 + extraRows}:N${14 + extraRows}`);
         });
-
         for (let idx = 1; idx < count; idx++) {
           const cloned = templateStockRow.cloneNode(true);
           const rNum = 7 + idx;
@@ -491,12 +383,9 @@
         const rNum = 7 + i;
         const rowEl = findUpdatedRow(rNum);
         const h = holdings[i];
-
         if (!h) continue;
+
         const openS = Number(h.openingShares ?? 0);
-        const divS = h.stockDividendShares;
-        const buyS = h.purchasedShares;
-        const sellS = h.soldShares;
         const endS = Number(h.endingShares ?? 0);
         const costTot = Number(h.costTotal ?? 0);
         const avgCost = endS > 0 ? Number((costTot / endS).toFixed(5)) : Number(h.averageCost ?? 0);
@@ -505,57 +394,29 @@
         const perShareSale = (h.salePrice && h.soldShares) ? Number((h.salePrice / h.soldShares).toFixed(2)) : null;
 
         setXmlCell(doc, rowEl, 'A', rNum, '72', { text: `${h.name}(${h.ticker})` });
-        if (endS > 0) {
-          setXmlCell(doc, rowEl, 'B', rNum, '73', { formula: `ROUND(L${rNum}/G${rNum},5)`, value: avgCost });
-        } else {
-          setXmlCell(doc, rowEl, 'B', rNum, '73', { number: avgCost });
-        }
+        setXmlCell(doc, rowEl, 'B', rNum, '73', endS > 0 ? { formula: `ROUND(L${rNum}/G${rNum},5)`, value: avgCost } : { number: avgCost });
         setXmlCell(doc, rowEl, 'C', rNum, '35', { number: openS });
-        setXmlCell(doc, rowEl, 'D', rNum, '37', { number: divS || null });
-        setXmlCell(doc, rowEl, 'E', rNum, '37', { number: buyS || null });
-        setXmlCell(doc, rowEl, 'F', rNum, '37', { number: sellS || null });
+        setXmlCell(doc, rowEl, 'D', rNum, '37', { number: h.stockDividendShares || null });
+        setXmlCell(doc, rowEl, 'E', rNum, '37', { number: h.purchasedShares || null });
+        setXmlCell(doc, rowEl, 'F', rNum, '37', { number: h.soldShares || null });
         setXmlCell(doc, rowEl, 'G', rNum, '35', { formula: `C${rNum}+D${rNum}+E${rNum}-F${rNum}`, value: endS });
         setXmlCell(doc, rowEl, 'H', rNum, '69', { number: perShareSale });
         setXmlCell(doc, rowEl, 'I', rNum, '37', { number: h.feesTax || null });
         setXmlCell(doc, rowEl, 'J', rNum, '84', { number: h.realizedProfit !== null && h.realizedProfit !== undefined ? h.realizedProfit : null });
-
-        // 若有成本折讓公式（如 8950314-1051），寫入 Excel 原生公式
-        if (h.costFormula) {
-          setXmlCell(doc, rowEl, 'L', rNum, '58', { formula: h.costFormula, value: costTot });
-        } else {
-          setXmlCell(doc, rowEl, 'L', rNum, '58', { number: costTot });
-        }
-
+        setXmlCell(doc, rowEl, 'L', rNum, '58', h.costFormula ? { formula: h.costFormula, value: costTot } : { number: costTot });
         setXmlCell(doc, rowEl, 'M', rNum, '64', { number: closeP });
-        if (endS > 0) {
-          setXmlCell(doc, rowEl, 'N', rNum, '78', { formula: `ROUND((M${rNum}-B${rNum})*G${rNum},0)`, value: estProf });
-        } else {
-          setXmlCell(doc, rowEl, 'N', rNum, '78', { number: 0 });
-        }
+        setXmlCell(doc, rowEl, 'N', rNum, '78', endS > 0 ? { formula: `ROUND((M${rNum}-B${rNum})*G${rNum},0)`, value: estProf } : { number: 0 });
 
         if (i === 0) {
           setXmlCell(doc, rowEl, 'P', rNum, '41', { text: '已實現' });
-          if (prevTabNameInSameMonth) {
-            setXmlCell(doc, rowEl, 'Q', rNum, '42', {
-              formula: `'${prevTabNameInSameMonth}'!Q7+J${totR}`,
-              value: Math.round(ledger.realized.monthValue)
-            });
-          } else {
-            setXmlCell(doc, rowEl, 'Q', rNum, '42', {
-              formula: `J${totR}`,
-              value: Math.round(ledger.realized.monthValue)
-            });
-          }
-          setXmlCell(doc, rowEl, 'R', rNum, '83', { number: ledger.realized.cumulativePrevious });
-          setXmlCell(doc, rowEl, 'S', rNum, '82', {
-            formula: `Q${rNum}+R${rNum}`,
-            value: ledger.realized.totalValue
+          setXmlCell(doc, rowEl, 'Q', rNum, '42', {
+            formula: prevTabNameInSameMonth ? `'${prevTabNameInSameMonth}'!Q7+J${totR}` : `J${totR}`,
+            value: Math.round(ledger.realized.monthValue)
           });
+          setXmlCell(doc, rowEl, 'R', rNum, '83', { number: ledger.realized.cumulativePrevious });
+          setXmlCell(doc, rowEl, 'S', rNum, '82', { formula: `Q${rNum}+R${rNum}`, value: ledger.realized.totalValue });
         } else {
-          setXmlCell(doc, rowEl, 'P', rNum, '41', {});
-          setXmlCell(doc, rowEl, 'Q', rNum, '42', {});
-          setXmlCell(doc, rowEl, 'R', rNum, '83', {});
-          setXmlCell(doc, rowEl, 'S', rNum, '82', {});
+          ['P', 'Q', 'R', 'S'].forEach((col, idx) => setXmlCell(doc, rowEl, col, rNum, ['41', '42', '83', '82'][idx], {}));
         }
       }
 
@@ -572,17 +433,10 @@
       setXmlCell(doc, totRowEl, 'L', totR, '85', { formula: `SUM(L7:L${lastStockR})`, value: Math.round(sumL) });
       setXmlCell(doc, totRowEl, 'M', totR, '65', {});
       setXmlCell(doc, totRowEl, 'N', totR, '79', { formula: `SUM(N7:N${lastStockR})`, value: Math.round(sumN) });
-
       setXmlCell(doc, totRowEl, 'P', totR, '43', { text: '未實現' });
-      setXmlCell(doc, totRowEl, 'Q', totR, '80', {
-        formula: `N${totR}-R${totR}`,
-        value: Math.round(ledger.unrealized.monthValue)
-      });
+      setXmlCell(doc, totRowEl, 'Q', totR, '80', { formula: `N${totR}-R${totR}`, value: Math.round(ledger.unrealized.monthValue) });
       setXmlCell(doc, totRowEl, 'R', totR, '80', { number: Math.round(ledger.unrealized.cumulativePrevious) });
-      setXmlCell(doc, totRowEl, 'S', totR, '81', {
-        formula: `SUM(Q${totR}:R${totR})`,
-        value: Math.round(ledger.unrealized.totalValue)
-      });
+      setXmlCell(doc, totRowEl, 'S', totR, '81', { formula: `SUM(Q${totR}:R${totR})`, value: Math.round(ledger.unrealized.totalValue) });
 
       return new XMLSerializer().serializeToString(doc);
     }
@@ -592,10 +446,7 @@
         alert('Excel 打包元件載入中，請稍候 2 秒再試一次。');
         return;
       }
-      const monthSheetsDesc = allSheets
-        .filter(s => s.date.startsWith(currentMonth))
-        .sort((a, b) => b.date.localeCompare(a.date));
-
+      const monthSheetsDesc = allSheets.filter(s => s.date.startsWith(currentMonth)).sort((a, b) => b.date.localeCompare(a.date));
       if (monthSheetsDesc.length === 0) {
         alert('本月尚無資料可匯出。');
         return;
@@ -608,21 +459,22 @@
       try {
         const tplRes = await fetch(`./template.xlsx?t=${Date.now()}`, { cache: 'no-store' });
         if (!tplRes.ok) {
-          alert('找不到 template.xlsx 母版檔案！請先將「台畜敦南股票明細表-11512.xlsx」改名為 template.xlsx 並上傳到 GitHub 專案根目錄。');
+          alert('找不到 template.xlsx 母版檔案！請先上傳 template.xlsx 到 GitHub 專案根目錄。');
           return;
         }
-        const tplBuf = await tplRes.arrayBuffer();
-        const zip = await JSZip.loadAsync(tplBuf);
-
+        const zip = await JSZip.loadAsync(await tplRes.arrayBuffer());
         const baseSheetXml = await zip.file('xl/worksheets/sheet1.xml').async('string');
-        const hasPrinter1 = Boolean(zip.file('xl/printerSettings/printerSettings1.bin'));
-        const printer1Bytes = hasPrinter1 ? await zip.file('xl/printerSettings/printerSettings1.bin').async('uint8array') : null;
+        const printer1Bytes = zip.file('xl/printerSettings/printerSettings1.bin')
+          ? await zip.file('xl/printerSettings/printerSettings1.bin').async('uint8array')
+          : null;
 
         Object.keys(zip.files).forEach(fn => {
-          if (fn.startsWith('xl/worksheets/sheet') && fn.endsWith('.xml')) zip.remove(fn);
-          if (fn.startsWith('xl/worksheets/_rels/sheet')) zip.remove(fn);
-          if (fn.startsWith('xl/printerSettings/printerSettings')) zip.remove(fn);
-          if (fn === 'xl/calcChain.xml') zip.remove(fn);
+          if ((fn.startsWith('xl/worksheets/sheet') && fn.endsWith('.xml')) ||
+              fn.startsWith('xl/worksheets/_rels/sheet') ||
+              fn.startsWith('xl/printerSettings/printerSettings') ||
+              fn === 'xl/calcChain.xml') {
+            zip.remove(fn);
+          }
         });
 
         const tabNames = [];
@@ -631,41 +483,28 @@
           const sp = toRocParts(s.date);
           const tabName = `${sp.mm}${sp.dd}`;
           tabNames.push(tabName);
-
-          let prevTabNameInSameMonth = null;
-          if (i + 1 < monthSheetsDesc.length) {
-            const prevParts = toRocParts(monthSheetsDesc[i + 1].date);
-            prevTabNameInSameMonth = `${prevParts.mm}${prevParts.dd}`;
-          }
-
-          const ledger = ledgerMap.get(s.date);
+          const prevTabNameInSameMonth = i + 1 < monthSheetsDesc.length
+            ? `${toRocParts(monthSheetsDesc[i + 1].date).mm}${toRocParts(monthSheetsDesc[i + 1].date).dd}`
+            : null;
           const idx = i + 1;
-          const newXml = populateSheetXmlFromTemplate(baseSheetXml, s, ledger, prevTabNameInSameMonth, i === 0);
-          zip.file(`xl/worksheets/sheet${idx}.xml`, newXml);
-
+          zip.file(`xl/worksheets/sheet${idx}.xml`, populateSheetXmlFromTemplate(baseSheetXml, s, ledgerMap.get(s.date), prevTabNameInSameMonth, i === 0));
           if (printer1Bytes) {
             zip.file(`xl/printerSettings/printerSettings${idx}.bin`, printer1Bytes);
-            const relXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/printerSettings" Target="../printerSettings/printerSettings${idx}.bin"/></Relationships>`;
-            zip.file(`xl/worksheets/_rels/sheet${idx}.xml.rels`, relXml);
+            zip.file(`xl/worksheets/_rels/sheet${idx}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/printerSettings" Target="../printerSettings/printerSettings${idx}.bin"/></Relationships>`);
           }
         }
 
-        let wbRels = await zip.file('xl/_rels/workbook.xml.rels').async('string');
-        const relDoc = new DOMParser().parseFromString(wbRels, 'application/xml');
+        const relDoc = new DOMParser().parseFromString(await zip.file('xl/_rels/workbook.xml.rels').async('string'), 'application/xml');
         const relRoot = relDoc.documentElement;
         const relNs = 'http://schemas.openxmlformats.org/package/2006/relationships';
         const nonSheetRels = [];
         Array.from(relRoot.childNodes).forEach(node => {
           if (node.nodeType === 1) {
             const tgt = node.getAttribute('Target') || '';
-            if (tgt.startsWith('worksheets/sheet') || tgt === 'calcChain.xml') {
-              relRoot.removeChild(node);
-            } else {
-              nonSheetRels.push(node);
-            }
+            if (tgt.startsWith('worksheets/sheet') || tgt === 'calcChain.xml') relRoot.removeChild(node);
+            else nonSheetRels.push(node);
           }
         });
-
         tabNames.forEach((_, i) => {
           const rEl = relDoc.createElementNS(relNs, 'Relationship');
           rEl.setAttribute('Id', `rId${i + 1}`);
@@ -673,32 +512,22 @@
           rEl.setAttribute('Target', `worksheets/sheet${i + 1}.xml`);
           relRoot.appendChild(rEl);
         });
-        nonSheetRels.forEach((node, idx) => {
-          node.setAttribute('Id', `rId${tabNames.length + idx + 1}`);
-        });
+        nonSheetRels.forEach((node, idx) => node.setAttribute('Id', `rId${tabNames.length + idx + 1}`));
         zip.file('xl/_rels/workbook.xml.rels', new XMLSerializer().serializeToString(relDoc));
 
         let wbXml = await zip.file('xl/workbook.xml').async('string');
-        const sheetsTag = `<sheets>${tabNames.map((name, i) => `<sheet name="${name}" sheetId="${2900 - i}" r:id="rId${i + 1}"/>`).join('')}</sheets>`;
-        wbXml = wbXml.replace(/<sheets>[\s\S]*?<\/sheets>/, sheetsTag);
-
-        const defNamesTag = `<definedNames>${tabNames.map((name, i) => `<definedName name="_xlnm.Print_Area" localSheetId="${i}">'${name}'!$A$1:$S$24</definedName>`).join('')}</definedNames>`;
-        if (/<definedNames>[\s\S]*?<\/definedNames>/.test(wbXml)) {
-          wbXml = wbXml.replace(/<definedNames>[\s\S]*?<\/definedNames>/, defNamesTag);
-        }
+        wbXml = wbXml.replace(/<sheets>[\s\S]*?<\/sheets>/, `<sheets>${tabNames.map((name, i) => `<sheet name="${name}" sheetId="${2900 - i}" r:id="rId${i + 1}"/>`).join('')}</sheets>`);
+        wbXml = wbXml.replace(/<definedNames>[\s\S]*?<\/definedNames>/, `<definedNames>${tabNames.map((name, i) => `<definedName name="_xlnm.Print_Area" localSheetId="${i}">'${name}'!$A$1:$S$24</definedName>`).join('')}</definedNames>`);
         wbXml = wbXml.replace(/<calcPr[^>]*\/>/, '<calcPr calcId="191029" fullCalcOnLoad="1"/>');
         zip.file('xl/workbook.xml', wbXml);
 
-        let ctXml = await zip.file('[Content_Types].xml').async('string');
-        const ctDoc = new DOMParser().parseFromString(ctXml, 'application/xml');
+        const ctDoc = new DOMParser().parseFromString(await zip.file('[Content_Types].xml').async('string'), 'application/xml');
         const ctRoot = ctDoc.documentElement;
         const ctNs = 'http://schemas.openxmlformats.org/package/2006/content-types';
         Array.from(ctRoot.childNodes).forEach(node => {
           if (node.nodeType === 1) {
             const pn = node.getAttribute('PartName') || '';
-            if (pn.startsWith('/xl/worksheets/sheet') || pn === '/xl/calcChain.xml') {
-              ctRoot.removeChild(node);
-            }
+            if (pn.startsWith('/xl/worksheets/sheet') || pn === '/xl/calcChain.xml') ctRoot.removeChild(node);
           }
         });
         tabNames.forEach((_, i) => {
@@ -709,25 +538,15 @@
         });
         zip.file('[Content_Types].xml', new XMLSerializer().serializeToString(ctDoc));
 
-        const outBlob = await zip.generateAsync({
-          type: 'blob',
-          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        });
-
+        const outBlob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         const [yy, mm] = currentMonth.split('-').map(Number);
-        const rocY = yy - 1911;
-        const mmPad = String(mm).padStart(2, '0');
-        const fileName = `台畜敦南股票明細表-${rocY}${mmPad}.xlsx`;
-
+        const fileName = `台畜敦南股票明細表-${yy - 1911}${String(mm).padStart(2, '0')}.xlsx`;
         const a = document.createElement('a');
         a.href = URL.createObjectURL(outBlob);
         a.download = fileName;
         document.body.appendChild(a);
         a.click();
-        setTimeout(() => {
-          URL.revokeObjectURL(a.href);
-          a.remove();
-        }, 1500);
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
       } catch (err) {
         alert(`產生 Excel 發生錯誤：${err.message}`);
       } finally {
@@ -745,36 +564,25 @@
 
         const sheetMap = new Map();
         if (Array.isArray(raw.sheets)) {
-          for (const s of raw.sheets) {
-            if (s && s.date) sheetMap.set(s.date, { ...s });
-          }
+          for (const s of raw.sheets) if (s && s.date) sheetMap.set(s.date, { ...s });
         }
         if (raw.date) {
           sheetMap.set(raw.date, {
-            date: raw.date,
-            indexClose: raw.indexClose,
-            indexChange: raw.indexChange,
-            turnoverYi: raw.turnoverYi,
-            updatedAt: raw.updatedAt,
-            holdings: raw.holdings || [],
-            ledgerSummary: raw.ledgerSummary
+            date: raw.date, indexClose: raw.indexClose, indexChange: raw.indexChange,
+            turnoverYi: raw.turnoverYi, updatedAt: raw.updatedAt,
+            holdings: raw.holdings || [], ledgerSummary: raw.ledgerSummary
           });
         }
 
         const allSheets = Array.from(sheetMap.values()).sort((a, b) => a.date.localeCompare(b.date));
-
         for (let i = 1; i < allSheets.length; i++) {
-          const prev = allSheets[i - 1];
-          const curr = allSheets[i];
+          const prev = allSheets[i - 1], curr = allSheets[i];
           if (typeof prev.indexClose === 'number' && typeof curr.indexClose === 'number' && typeof curr.indexChange === 'number') {
             const diff = Number((curr.indexClose - prev.indexClose).toFixed(2));
-            if (Math.abs(Math.abs(diff) - Math.abs(curr.indexChange)) < 1.5) {
-              curr.indexChange = diff;
-            }
+            if (Math.abs(Math.abs(diff) - Math.abs(curr.indexChange)) < 1.5) curr.indexChange = diff;
           }
         }
 
-        // 先校正 12/04 起的成本折讓 (=8950314-1051)，再重算全時間軸損益
         applyCostAdjustments(allSheets);
         const ledgerMap = computeLedgerTimeline(allSheets);
 
@@ -783,58 +591,35 @@
         let currentMonth = currentDate.slice(0, 7);
 
         function render() {
-          const monthSheets = allSheets
-            .filter(s => s.date.startsWith(currentMonth))
-            .sort((a, b) => b.date.localeCompare(a.date));
-
-          let activeSheet = monthSheets.find(s => s.date === currentDate) || monthSheets[0];
+          const monthSheets = allSheets.filter(s => s.date.startsWith(currentMonth)).sort((a, b) => b.date.localeCompare(a.date));
+          const activeSheet = monthSheets.find(s => s.date === currentDate) || monthSheets[0];
           if (!activeSheet) return;
           currentDate = activeSheet.date;
 
           const ledger = ledgerMap.get(activeSheet.date);
           const p = toRocParts(activeSheet.date);
           const changeNum = Number(activeSheet.indexChange || 0);
-          const changeSign = changeNum > 0 ? '+' : '';
-          const changeText = `${changeSign}${fmtDec(changeNum, 2)}`;
+          const changeText = `${changeNum > 0 ? '+' : ''}${fmtDec(changeNum, 2)}`;
           const changeClass = changeNum < 0 ? 'neg' : (changeNum > 0 ? 'change-up' : '');
 
           const holdings = activeSheet.holdings || [];
-          let sumRealized = 0;
-          let sumCostTotal = 0;
-          let sumEstProfit = 0;
-
+          let sumRealized = 0, sumCostTotal = 0, sumEstProfit = 0;
           holdings.forEach(h => {
             sumRealized += Number(h.realizedProfit || 0);
             sumCostTotal += Number(h.costTotal || 0);
-            if (Number(h.endingShares ?? 0) > 0) {
-              sumEstProfit += Number(h.estimatedProfit || 0);
-            }
+            if (Number(h.endingShares ?? 0) > 0) sumEstProfit += Number(h.estimatedProfit || 0);
           });
 
           const rowsHtml = holdings.map((h, idx) => {
-            const perShareSale = (h.salePrice && h.soldShares)
-              ? fmtPrice(h.salePrice / h.soldShares)
-              : '';
+            const perShareSale = (h.salePrice && h.soldShares) ? fmtPrice(h.salePrice / h.soldShares) : '';
             const costTooltip = h.costFormula ? ` title="公式: =${h.costFormula}"` : '';
-
-            let rightSideHtml = '';
-            if (idx === 0) {
-              rightSideHtml = `
-                <td class="col-gap"></td>
-                <td class="text-center summary-side">已實現</td>
-                <td class="summary-side ${clsProfit(ledger.realized.monthValue)}">${fmtInt(ledger.realized.monthValue, true)}</td>
-                <td class="summary-side ${clsProfit(ledger.realized.cumulativePrevious)}">${fmtInt(ledger.realized.cumulativePrevious, true)}</td>
-                <td class="summary-side ${clsProfit(ledger.realized.totalValue)}">${fmtInt(ledger.realized.totalValue, true)}</td>
-              `;
-            } else {
-              rightSideHtml = `
-                <td class="col-gap"></td>
-                <td class="summary-blank"></td>
-                <td class="summary-blank"></td>
-                <td class="summary-blank"></td>
-                <td class="summary-blank"></td>
-              `;
-            }
+            const rightSideHtml = idx === 0
+              ? `<td class="col-gap"></td>
+                 <td class="text-center summary-side">已實現</td>
+                 <td class="summary-side ${clsProfit(ledger.realized.monthValue)}">${fmtInt(ledger.realized.monthValue, true)}</td>
+                 <td class="summary-side ${clsProfit(ledger.realized.cumulativePrevious)}">${fmtInt(ledger.realized.cumulativePrevious, true)}</td>
+                 <td class="summary-side ${clsProfit(ledger.realized.totalValue)}">${fmtInt(ledger.realized.totalValue, true)}</td>`
+              : `<td class="col-gap"></td><td class="summary-blank"></td><td class="summary-blank"></td><td class="summary-blank"></td><td class="summary-blank"></td>`;
 
             return `
               <tr>
@@ -862,12 +647,9 @@
           }).join('');
 
           const [curY, curM] = currentMonth.split('-').map(Number);
-          const curMPad = String(curM).padStart(2, '0');
-
           const tabsHtml = monthSheets.map(s => {
             const sp = toRocParts(s.date);
-            const label = `${sp.mm}${sp.dd}`;
-            return `<button class="tab-btn ${s.date === currentDate ? 'active' : ''}" data-date="${s.date}">${label}</button>`;
+            return `<button class="tab-btn ${s.date === currentDate ? 'active' : ''}" data-date="${s.date}">${sp.mm}${sp.dd}</button>`;
           }).join('');
 
           app.className = '';
@@ -880,20 +662,14 @@
               <div>本日成交值(億元) → <span class="val">${fmtDec(activeSheet.turnoverYi, 2)}</span></div>
             </div>
             <hr class="divider">
-            <div class="meta-line">
-              行情日期：${p.rocYear}年 ${p.mm}月${p.dd}日（${p.weekday}）｜更新時間：${activeSheet.updatedAt || '歷史快照'}（台北時間）
-            </div>
-
+            <div class="meta-line">行情日期：${p.rocYear}年 ${p.mm}月${p.dd}日（${p.weekday}）｜更新時間：${activeSheet.updatedAt || '歷史快照'}（台北時間）</div>
             <div class="section-header">
               <div class="section-title">A:以交易目的之金融商品(平時損益準備入損益表)</div>
               <div class="toolbar-right">
-                <div class="month-picker">
-                  切換月份：<select id="monthSelect">${monthOptions}</select>
-                </div>
-                <button type="button" class="excel-btn" id="downloadExcelBtn">下載 ${curY - 1911}${curMPad} Excel 明細表</button>
+                <div class="month-picker">切換月份：<select id="monthSelect">${monthOptions}</select></div>
+                <button type="button" class="excel-btn" id="downloadExcelBtn">下載 ${curY - 1911}${String(curM).padStart(2, '0')} Excel 明細表</button>
               </div>
             </div>
-
             <div class="table-wrap">
               <table>
                 <thead>
@@ -927,14 +703,8 @@
                   ${rowsHtml}
                   <tr class="row-total">
                     <td class="text-left">合計</td>
-                    <td></td>
-                    <td class="group-left"></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td class="group-right"></td>
-                    <td></td>
-                    <td></td>
+                    <td></td><td class="group-left"></td><td></td><td></td><td></td><td class="group-right"></td>
+                    <td></td><td></td>
                     <td class="group-right ${clsProfit(sumRealized)}">${fmtInt(sumRealized, true)}</td>
                     <td>${fmtInt(sumCostTotal, true)}</td>
                     <td></td>
@@ -948,9 +718,7 @@
                 </tbody>
               </table>
             </div>
-
             <div class="tabs-bar" id="tabsBar">${tabsHtml}</div>
-
             <div class="footer-note">
               <span>市場行情來源：臺灣證券交易所（TWSE）／櫃買中心（TPEx）｜收盤後自動更新</span>
               <span>成交值依證交所「每日市場成交資訊」官方統計</span>
@@ -961,25 +729,15 @@
 
           document.getElementById('monthSelect').addEventListener('change', (e) => {
             currentMonth = e.target.value;
-            const firstInMonth = allSheets
-              .filter(s => s.date.startsWith(currentMonth))
-              .sort((a, b) => b.date.localeCompare(a.date))[0];
+            const firstInMonth = allSheets.filter(s => s.date.startsWith(currentMonth)).sort((a, b) => b.date.localeCompare(a.date))[0];
             if (firstInMonth) currentDate = firstInMonth.date;
             render();
           });
-
-          document.getElementById('downloadExcelBtn').addEventListener('click', (e) => {
-            exportExactTemplateExcel(currentMonth, allSheets, ledgerMap, e.currentTarget);
-          });
-
+          document.getElementById('downloadExcelBtn').addEventListener('click', (e) => exportExactTemplateExcel(currentMonth, allSheets, ledgerMap, e.currentTarget));
           document.querySelectorAll('.tab-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-              currentDate = btn.getAttribute('data-date');
-              render();
-            });
+            btn.addEventListener('click', () => { currentDate = btn.getAttribute('data-date'); render(); });
           });
         }
-
         render();
       } catch (err) {
         app.innerHTML = `讀取 data/data.json 失敗（${err.message}）。請確認檔案存在且 GitHub Pages 已完成部署。`;
