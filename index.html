@@ -15,7 +15,7 @@
       padding: 24px 28px 48px;
     }
     .container {
-      max-width: 1540px;
+      max-width: 1560px;
       margin: 0 auto;
     }
     h1 {
@@ -100,7 +100,7 @@
       width: 100%;
       border-collapse: collapse;
       font-size: 13px;
-      min-width: 1220px;
+      min-width: 1240px;
     }
     th, td {
       border: 1px solid #666;
@@ -114,12 +114,26 @@
       background: #fff;
       line-height: 1.45;
     }
-    thead tr:first-child th { border-top: 2px solid #000; }
+    thead tr:first-child th:not(.col-gap) { border-top: 2px solid #000; }
     tbody tr td:first-child, thead th:first-child { border-left: 2px solid #000; }
     tbody tr td:last-child, thead tr:first-child th:last-child { border-right: 2px solid #000; }
     .group-left { border-left: 2px solid #000 !important; }
     .group-right { border-right: 2px solid #000 !important; }
-    .row-total td {
+
+    /* 中間空白分隔欄（切開左方股票明細表與右方投資損益彙總表） */
+    th.col-gap, td.col-gap {
+      width: 18px;
+      min-width: 18px;
+      max-width: 18px;
+      padding: 0 !important;
+      background: #fff !important;
+      border-top: none !important;
+      border-bottom: none !important;
+      border-left: 2px solid #000 !important;
+      border-right: 2px solid #000 !important;
+    }
+
+    .row-total td:not(.col-gap) {
       border-top: 1.5px solid #000;
       border-bottom: 2px solid #000;
       font-weight: 500;
@@ -255,11 +269,34 @@
     }
 
     /**
-     * 依會計跨月／跨年結轉規則，按日期由舊到新計算每一天的「已實現」與「未實現」損益四欄：
-     * - 同月內：累計至上期維持不動；已實現「本月」= 前一日已實現「本月」 + 當日出售損益合計
-     * - 跨月份（同年度）：已實現「本月」歸 0 重新累加，上月已實現「合計」->「累計至上期」；上月未實現「合計」->「累計至上期」
-     * - 跨年度（如 116/01/04）：已實現「本月 / 累計至上期 / 合計」歸 0 重新計算當日出售損益；上年底未實現「合計」->「累計至上期」
+     * 校正特定日期後的成本折讓調整（2026-12-04 起順達折讓手續費 1,051 元，公式 =8950314-1051）
      */
+    function applyCostAdjustments(allSheets) {
+      for (const s of allSheets) {
+        if (!s || !Array.isArray(s.holdings)) continue;
+        s.holdings = s.holdings.map(h => {
+          const copy = { ...h };
+          const ticker = String(copy.ticker || '').trim();
+          const endS = Number(copy.endingShares ?? 0);
+
+          if (
+            s.date >= '2026-12-04' &&
+            ticker === '3211' &&
+            endS === 31000 &&
+            (Number(copy.costTotal) === 8950314 || Number(copy.costTotal) === 8949263)
+          ) {
+            copy.costTotal = 8950314 - 1051; // 8,949,263
+            copy.costFormula = '8950314-1051';
+            copy.averageCost = Number((copy.costTotal / endS).toFixed(5)); // 288.6859
+            if (copy.close !== null && copy.close !== undefined) {
+              copy.estimatedProfit = Math.round((Number(copy.close) - copy.averageCost) * endS);
+            }
+          }
+          return copy;
+        });
+      }
+    }
+
     function computeLedgerTimeline(sortedSheetsAsc) {
       const ledgerMap = new Map();
       let prevDate = null;
@@ -283,7 +320,6 @@
         let unrealizedPrev = 0;
 
         if (!prevDate) {
-          // 歷史第一筆（如 2026-10-01）：讀取檔案內既有的初始期初累計值
           if (s.ledgerSummary) {
             realizedPrev = Number(s.ledgerSummary.realized?.cumulativePrevious ?? 0);
             realizedMonth = Number(s.ledgerSummary.realized?.monthValue ?? daySaleProfit);
@@ -300,17 +336,14 @@
           const isNewMonth = s.date.slice(0, 7) !== prevDate.slice(0, 7);
 
           if (isNewYear) {
-            // 跨年度：已實現歸 0 重新起算；未實現將去年底「合計」結轉至「累計至上期」
             realizedPrev = 0;
             realizedMonth = daySaleProfit;
             unrealizedPrev = prevUnrealized.totalValue;
           } else if (isNewMonth) {
-            // 跨月份（同年度）：已實現與未實現皆將上月底「合計」結轉至「累計至上期」，已實現「本月」歸 0 重新累加
             realizedPrev = prevRealized.totalValue;
             realizedMonth = daySaleProfit;
             unrealizedPrev = prevUnrealized.totalValue;
           } else {
-            // 同月份後續日期：累計至上期維持不動，已實現「本月」= 前一日已實現「本月」 + 當日出售損益
             realizedPrev = prevRealized.cumulativePrevious;
             realizedMonth = prevRealized.monthValue + daySaleProfit;
             unrealizedPrev = prevUnrealized.cumulativePrevious;
@@ -361,7 +394,7 @@
 
       if (opts.formula) {
         const f = doc.createElementNS(NS_MAIN, 'f');
-        f.textContent = opts.formula;
+        f.textContent = String(opts.formula).replace(/^=/, '');
         c.appendChild(f);
         if (opts.value !== null && opts.value !== undefined && opts.value !== '') {
           const v = doc.createElementNS(NS_MAIN, 'v');
@@ -485,7 +518,14 @@
         setXmlCell(doc, rowEl, 'H', rNum, '69', { number: perShareSale });
         setXmlCell(doc, rowEl, 'I', rNum, '37', { number: h.feesTax || null });
         setXmlCell(doc, rowEl, 'J', rNum, '84', { number: h.realizedProfit !== null && h.realizedProfit !== undefined ? h.realizedProfit : null });
-        setXmlCell(doc, rowEl, 'L', rNum, '58', { number: costTot });
+
+        // 若有成本折讓公式（如 8950314-1051），寫入 Excel 原生公式
+        if (h.costFormula) {
+          setXmlCell(doc, rowEl, 'L', rNum, '58', { formula: h.costFormula, value: costTot });
+        } else {
+          setXmlCell(doc, rowEl, 'L', rNum, '58', { number: costTot });
+        }
+
         setXmlCell(doc, rowEl, 'M', rNum, '64', { number: closeP });
         if (endS > 0) {
           setXmlCell(doc, rowEl, 'N', rNum, '78', { formula: `ROUND((M${rNum}-B${rNum})*G${rNum},0)`, value: estProf });
@@ -493,17 +533,14 @@
           setXmlCell(doc, rowEl, 'N', rNum, '78', { number: 0 });
         }
 
-        // 右側 P~S 欄第 7 列：固定放「已實現」與跨日累加公式
         if (i === 0) {
           setXmlCell(doc, rowEl, 'P', rNum, '41', { text: '已實現' });
           if (prevTabNameInSameMonth) {
-            // 同月第 2 個交易日起：前一日已實現「本月」(Q7) + 當日「本日出售(損)益」合計 (J{totR})
             setXmlCell(doc, rowEl, 'Q', rNum, '42', {
               formula: `'${prevTabNameInSameMonth}'!Q7+J${totR}`,
               value: Math.round(ledger.realized.monthValue)
             });
           } else {
-            // 每月第 1 個交易日：歸 0 起算（等於當日出售損益合計 J{totR}）
             setXmlCell(doc, rowEl, 'Q', rNum, '42', {
               formula: `J${totR}`,
               value: Math.round(ledger.realized.monthValue)
@@ -522,7 +559,6 @@
         }
       }
 
-      // 合計列與右側「未實現」損益列
       const totRowEl = findUpdatedRow(totR);
       let sumJ = 0, sumL = 0, sumN = 0;
       holdings.forEach(h => {
@@ -558,7 +594,7 @@
       }
       const monthSheetsDesc = allSheets
         .filter(s => s.date.startsWith(currentMonth))
-        .sort((a, b) => b.date.localeCompare(a.date)); // 分頁由新到舊：1222, 1221... 1201
+        .sort((a, b) => b.date.localeCompare(a.date));
 
       if (monthSheetsDesc.length === 0) {
         alert('本月尚無資料可匯出。');
@@ -596,7 +632,6 @@
           const tabName = `${sp.mm}${sp.dd}`;
           tabNames.push(tabName);
 
-          // 因為 monthSheetsDesc 是由新到舊排列，它的「前一個交易日」在陣列中的索引是 i + 1
           let prevTabNameInSameMonth = null;
           if (i + 1 < monthSheetsDesc.length) {
             const prevParts = toRocParts(monthSheetsDesc[i + 1].date);
@@ -676,7 +711,7 @@
 
         const outBlob = await zip.generateAsync({
           type: 'blob',
-          mimeType: 'application/vnd.openxmlformats.officedocument.spreadsheetml.sheet'
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         });
 
         const [yy, mm] = currentMonth.split('-').map(Number);
@@ -739,7 +774,8 @@
           }
         }
 
-        // 依跨月與跨年規則計算所有交易日的「已實現」與「未實現」四欄彙總
+        // 先校正 12/04 起的成本折讓 (=8950314-1051)，再重算全時間軸損益
+        applyCostAdjustments(allSheets);
         const ledgerMap = computeLedgerTimeline(allSheets);
 
         const months = Array.from(new Set(allSheets.map(s => s.date.slice(0, 7)))).sort().reverse();
@@ -775,15 +811,16 @@
             }
           });
 
-          // 右側損益區塊：第 1 列固定顯示「已實現」，合計列固定顯示「未實現」（與 Excel 雙列結構完全一致）
           const rowsHtml = holdings.map((h, idx) => {
             const perShareSale = (h.salePrice && h.soldShares)
               ? fmtPrice(h.salePrice / h.soldShares)
               : '';
+            const costTooltip = h.costFormula ? ` title="公式: =${h.costFormula}"` : '';
 
             let rightSideHtml = '';
             if (idx === 0) {
               rightSideHtml = `
+                <td class="col-gap"></td>
                 <td class="text-center summary-side">已實現</td>
                 <td class="summary-side ${clsProfit(ledger.realized.monthValue)}">${fmtInt(ledger.realized.monthValue, true)}</td>
                 <td class="summary-side ${clsProfit(ledger.realized.cumulativePrevious)}">${fmtInt(ledger.realized.cumulativePrevious, true)}</td>
@@ -791,6 +828,7 @@
               `;
             } else {
               rightSideHtml = `
+                <td class="col-gap"></td>
                 <td class="summary-blank"></td>
                 <td class="summary-blank"></td>
                 <td class="summary-blank"></td>
@@ -810,7 +848,7 @@
                 <td>${perShareSale}</td>
                 <td>${fmtInt(h.feesTax)}</td>
                 <td class="group-right ${clsProfit(h.realizedProfit)}">${h.realizedProfit !== null && h.realizedProfit !== undefined ? fmtInt(h.realizedProfit, true) : ''}</td>
-                <td>${fmtInt(h.costTotal, true)}</td>
+                <td${costTooltip}>${fmtInt(h.costTotal, true)}</td>
                 <td>${fmtDec(h.close, 2)}</td>
                 <td class="group-right ${clsProfit(h.estimatedProfit)}">${fmtInt(h.estimatedProfit, true)}</td>
                 ${rightSideHtml}
@@ -865,6 +903,7 @@
                     <th colspan="5" class="group-left group-right">本日股數異動</th>
                     <th colspan="3" class="group-right">本日出售(損)益計算</th>
                     <th colspan="3" class="group-right">未實現(出售)股票訊息</th>
+                    <th rowspan="2" class="col-gap"></th>
                     <th rowspan="2">投資損益</th>
                     <th rowspan="2">本月</th>
                     <th rowspan="2">累計至<br>上期</th>
@@ -900,6 +939,7 @@
                     <td>${fmtInt(sumCostTotal, true)}</td>
                     <td></td>
                     <td class="group-right ${clsProfit(sumEstProfit)}">${fmtInt(sumEstProfit, true)}</td>
+                    <td class="col-gap"></td>
                     <td class="text-center summary-side">未實現</td>
                     <td class="summary-side ${clsProfit(ledger.unrealized.monthValue)}">${fmtInt(ledger.unrealized.monthValue, true)}</td>
                     <td class="summary-side ${clsProfit(ledger.unrealized.cumulativePrevious)}">${fmtInt(ledger.unrealized.cumulativePrevious, true)}</td>
