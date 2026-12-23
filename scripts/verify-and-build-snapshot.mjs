@@ -1,12 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { chromium } from 'playwright';
 
 const TZ = 'Asia/Taipei';
 const DATA_PATH = process.env.DATA_JSON_PATH || 'data/data.json';
 const HOLIDAYS_OVERRIDE_PATH = process.env.HOLIDAYS_OVERRIDE_PATH || 'data/holidays-override.json';
 const STATUS_OUT_PATH = process.env.STATUS_OUT_PATH || 'outputs/run-status.json';
-const ALLOW_INTRADAY = process.env.ALLOW_INTRADAY === 'true';
 
 function getTodayTaipeiDateStr(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -44,12 +42,12 @@ function parseNumber(val) {
   if (typeof val === 'number') return Number.isFinite(val) ? val : null;
   if (typeof val !== 'string') return null;
   const cleaned = val.replace(/,/g, '').replace(/\+/g, '').trim();
-  if (!cleaned) return null;
+  if (!cleaned || cleaned === '--' || cleaned === '---') return null;
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : null;
 }
 
-async function fetchJsonWithRetry(url, retries = 4, timeoutMs = 20000, extraHeaders = {}) {
+async function fetchJsonWithRetry(url, retries = 4, timeoutMs = 20000) {
   let lastErr = null;
   for (let i = 1; i <= retries; i++) {
     const controller = new AbortController();
@@ -62,14 +60,11 @@ async function fetchJsonWithRetry(url, retries = 4, timeoutMs = 20000, extraHead
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
           Accept: 'application/json, text/plain, */*',
           'Accept-Language': 'zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7',
-          ...extraHeaders,
         },
       });
       clearTimeout(timer);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const text = (await res.text()).trim();
-      const jsonpMatch = text.match(/^[a-zA-Z0-9_$.]+\s*\(([\s\S]*)\)\s*;?$/);
-      return JSON.parse(jsonpMatch ? jsonpMatch[1] : text);
+      return await res.json();
     } catch (err) {
       clearTimeout(timer);
       lastErr = err;
@@ -155,71 +150,48 @@ async function checkTwseCalendar(targetDateStr) {
   };
 }
 
-function parseIndexTextLine(bodyText, targetDateStr) {
-  const [y, m, d] = targetDateStr.split('-').map(Number);
-  const rocY = y - 1911;
-  const mm = String(m).padStart(2, '0');
-  const dd = String(d).padStart(2, '0');
-
-  const dateCandidates = [
-    `${y}/${mm}/${dd}`,
-    `${y}-${mm}-${dd}`,
-    `${y}/${m}/${d}`,
-    `${rocY}/${mm}/${dd}`,
-    `${rocY}/${m}/${d}`,
-  ];
-
-  const lines = String(bodyText || '')
-    .split(/\r?\n/)
-    .map((s) => s.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
-
-  const line = lines.find(
-    (l) =>
-      dateCandidates.some((dc) => l.includes(dc)) &&
-      l.includes('收') &&
-      l.includes('漲跌') &&
-      (l.includes('金額(億)') || l.includes('金額'))
-  );
-
-  if (!line) return null;
-
-  const closeMatch = line.match(/收\s*([+-−▲▼]?\s*[\d,]+(?:\.\d+)?)/);
-  const turnoverMatch = line.match(/金額(?:\(億\))?\s*([+-−▲▼]?\s*[\d,]+(?:\.\d+)?)/);
-  const changeMatch = line.match(/漲跌\s*([+-−▲▼▽]?\s*[\d,]+(?:\.\d+)?)/);
-
-  const indexClose = closeMatch ? parseNumber(closeMatch[1].replace(/[▲△▼▽]/g, '')) : null;
-  const turnoverYi = turnoverMatch ? parseNumber(turnoverMatch[1].replace(/[▲△▼▽]/g, '')) : null;
-
-  let indexChange = null;
-  if (changeMatch) {
-    const raw = changeMatch[1].trim();
-    const sign =
-      raw.includes('-') || raw.includes('−') || raw.includes('▼') || raw.includes('▽') ? -1 : 1;
-    const val = parseNumber(raw.replace(/[▲△▼▽+-−]/g, ''));
-    if (val !== null) indexChange = sign * Math.abs(val);
-  }
-
-  if (indexClose === null || indexChange === null || turnoverYi === null) return null;
-  return { indexClose, indexChange, turnoverYi };
-}
-
-async function fetchTwseTurnoverByDate(dateStr) {
+/**
+ * 證交所「每日市場成交資訊」(FMTQIK)：一次取得官方成交金額、加權指數收盤、漲跌點數
+ */
+async function fetchTwseFmtqikByDate(dateStr) {
   const ymd = dateStr.replace(/-/g, '').slice(0, 6) + '01';
   const url = `https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=${ymd}&response=json`;
   try {
-    const data = await fetchJsonWithRetry(url, 3, 18000);
+    const data = await fetchJsonWithRetry(url, 4, 20000);
     if (!data || data.stat !== 'OK' || !Array.isArray(data.data)) return null;
+
     const [y, m, d] = dateStr.split('-').map(Number);
     const rocCandidates = [
       `${y - 1911}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`,
       `${y - 1911}/${m}/${d}`,
     ];
-    for (const row of data.data) {
+
+    for (let i = 0; i < data.data.length; i++) {
+      const row = data.data[i];
       const dt = String(row[0] || '').trim();
       if (rocCandidates.includes(dt)) {
+        // row: [日期, 成交股數, 成交金額, 成交筆數, 發行量加權股價指數, 漲跌點數]
         const amountRaw = parseNumber(String(row[2] || '').replace(/<[^>]+>/g, ''));
-        if (amountRaw !== null) return Number((amountRaw / 1e8).toFixed(2));
+        const closeVal = parseNumber(String(row[4] || '').replace(/<[^>]+>/g, ''));
+        const changeRawStr = String(row[5] || '').replace(/<[^>]+>/g, '').trim();
+        let changeVal = parseNumber(changeRawStr.replace(/[▲△▼▽]/g, ''));
+        if (
+          changeVal !== null &&
+          (changeRawStr.includes('-') || changeRawStr.includes('−') || changeRawStr.includes('▼'))
+        ) {
+          changeVal = -Math.abs(changeVal);
+        }
+
+        // 若同月有前一交易日，直接相減精準校正漲跌正負號
+        if (i > 0 && closeVal !== null) {
+          const prevClose = parseNumber(String(data.data[i - 1][4] || '').replace(/<[^>]+>/g, ''));
+          if (prevClose !== null) {
+            changeVal = Number((closeVal - prevClose).toFixed(2));
+          }
+        }
+
+        const turnoverYi = amountRaw !== null ? Number((amountRaw / 1e8).toFixed(2)) : null;
+        return { indexClose: closeVal, indexChange: changeVal, turnoverYi };
       }
     }
   } catch {
@@ -257,50 +229,26 @@ async function fetchTwseIndexHistByDate(dateStr) {
   return null;
 }
 
-async function fetchHistoricalIndexByDate(dateStr) {
-  // 1. 先嘗試台灣 Yahoo 技術線圖 JSON 端點（不開瀏覽器，若有回應直接取用 Yahoo 金額(億)）
-  try {
-    const ymdNum = Number(dateStr.replace(/-/g, ''));
-    const taPayload = await fetchJsonWithRetry(
-      'https://tw.quote.finance.yahoo.net/quote/q?type=ta&perd=d&mkt=10&sym=%23001&v=1',
-      2,
-      10000,
-      { Referer: 'https://tw.stock.yahoo.com/t/idx.php' }
-    );
-    const series = Array.isArray(taPayload?.ta) ? taPayload.ta : [];
-    const idx = series.findIndex((item) => Number(item?.t) === ymdNum);
-    if (idx >= 0) {
-      const curr = series[idx];
-      const prev = idx > 0 ? series[idx - 1] : null;
-      const closeVal = parseNumber(curr.c);
-      const rawV = parseNumber(curr.v);
-      let turnoverYi = null;
-      if (rawV !== null && rawV >= 500 && rawV <= 30000) turnoverYi = Number(rawV.toFixed(2));
-      else if (rawV !== null && rawV >= 50000 && rawV <= 3000000)
-        turnoverYi = Number((rawV / 100).toFixed(2));
-      const prevClose = prev ? parseNumber(prev.c) : null;
-      const changeVal =
-        closeVal !== null && prevClose !== null ? Number((closeVal - prevClose).toFixed(2)) : null;
-      if (closeVal !== null && turnoverYi !== null) {
-        return { indexClose: closeVal, indexChange: changeVal ?? 0, turnoverYi };
-      }
-    }
-  } catch {
-    // 美國 IP 若被 Yahoo 擋，直接走下方證交所穩定通道
+async function fetchTwseOfficialIndexByDate(dateStr) {
+  // 1. 優先讀取證交所「每日市場成交資訊」(FMTQIK)
+  const fmt = await fetchTwseFmtqikByDate(dateStr);
+  let indexClose = fmt?.indexClose ?? null;
+  let indexChange = fmt?.indexChange ?? null;
+  let turnoverYi = fmt?.turnoverYi ?? null;
+
+  if (indexClose !== null && indexChange !== null && turnoverYi !== null) {
+    return { indexClose, indexChange, turnoverYi };
   }
 
-  // 2. 證交所穩定通道（與原本成功補齊 12/08~12/21 的通道相同，保證不報錯失敗）
+  // 2. 備援讀取證交所「每日收盤行情」(MI_INDEX)
   const ymd = dateStr.replace(/-/g, '');
-  let indexClose = null;
-  let indexChange = null;
-  let turnoverYi = null;
-
-  for (const typeParam of ['ALLBUT0999', 'MS']) {
+  for (const typeParam of ['MS', 'ALLBUT0999']) {
     if (indexClose !== null && turnoverYi !== null) break;
     const url = `https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=${ymd}&type=${typeParam}&response=json`;
     try {
       const data = await fetchJsonWithRetry(url, 3, 18000);
-      if (!data || data.stat !== 'OK') continue;
+      if (!data || data.stat !== 'OK' || (data.date && String(data.date) !== ymd)) continue;
+
       for (const t of data.tables || []) {
         for (const r of t.data || []) {
           const cleanCells = r.map((c) => String(c || '').replace(/<[^>]+>/g, '').trim());
@@ -319,11 +267,15 @@ async function fetchHistoricalIndexByDate(dateStr) {
               indexChange = (isDown ? -1 : 1) * Math.abs(nums[1]);
             }
           }
+
           if (
             turnoverYi === null &&
             (cleanCells[0]?.includes('總計') || joinedClean.includes('大盤總成交金額'))
           ) {
-            const nums = cleanCells.slice(1).map((c) => parseNumber(c)).filter((n) => n !== null && n > 1e8);
+            const nums = cleanCells
+              .slice(1)
+              .map((c) => parseNumber(c))
+              .filter((n) => n !== null && n > 1e8);
             if (nums.length > 0) turnoverYi = Number((nums[0] / 1e8).toFixed(2));
           }
         }
@@ -337,24 +289,32 @@ async function fetchHistoricalIndexByDate(dateStr) {
     const histIdx = await fetchTwseIndexHistByDate(dateStr);
     if (histIdx) {
       indexClose = indexClose ?? histIdx.indexClose;
-      if (histIdx.indexChange !== null) indexChange = histIdx.indexChange;
+      if (indexChange === null && histIdx.indexChange !== null) {
+        indexChange = histIdx.indexChange;
+      }
     }
   }
 
-  if (turnoverYi === null) {
-    turnoverYi = await fetchTwseTurnoverByDate(dateStr);
-  }
-
   if (indexClose === null || turnoverYi === null) return null;
-  return { indexClose, indexChange: indexChange ?? 0, turnoverYi };
+  return {
+    indexClose,
+    indexChange: indexChange ?? 0,
+    turnoverYi,
+  };
 }
 
 async function fetchTpexStockCloseByDate(ticker, dateStr) {
   const [y, m, d] = dateStr.split('-').map(Number);
   const rocDate = `${String(y - 1911).padStart(3, '0')}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`;
+  const isoCompact = dateStr.replace(/-/g, '');
   const url = `https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=${encodeURIComponent(rocDate)}&id=&response=json`;
   try {
-    const data = await fetchJsonWithRetry(url, 3, 18000);
+    const data = await fetchJsonWithRetry(url, 4, 20000);
+    // 確認櫃買中心回傳的日期與目標日期一致（避免盤中或尚未出表時誤用舊日）
+    const respDate = String(data?.date || '').replace(/[-/]/g, '');
+    if (respDate && respDate !== isoCompact && respDate !== rocDate.replace(/\//g, '')) {
+      return null;
+    }
     for (const t of data?.tables || []) {
       for (const row of t.data || []) {
         if (String(row[0] || '').trim() === String(ticker).trim()) {
@@ -373,7 +333,7 @@ async function fetchTwseStockCloseByDate(ticker, dateStr) {
   const ymd = dateStr.replace(/-/g, '');
   const url = `https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY?date=${ymd}&stockNo=${encodeURIComponent(ticker)}&response=json`;
   try {
-    const data = await fetchJsonWithRetry(url, 3, 18000);
+    const data = await fetchJsonWithRetry(url, 4, 20000);
     if (!data || data.stat !== 'OK' || !Array.isArray(data.data)) return null;
     const [y, m, d] = dateStr.split('-').map(Number);
     const rocCandidates = [
@@ -393,7 +353,11 @@ async function fetchTwseStockCloseByDate(ticker, dateStr) {
   return null;
 }
 
-async function fetchHistoricalQuotes(targetDateStr, requiredTickers) {
+async function fetchOfficialQuotes(targetDateStr, requiredTickers) {
+  if (process.env.VERIFIED_QUOTES_JSON) {
+    return JSON.parse(process.env.VERIFIED_QUOTES_JSON);
+  }
+
   const result = {
     date: targetDateStr,
     indexClose: null,
@@ -403,7 +367,7 @@ async function fetchHistoricalQuotes(targetDateStr, requiredTickers) {
     errors: [],
   };
 
-  const idx = await fetchHistoricalIndexByDate(targetDateStr);
+  const idx = await fetchTwseOfficialIndexByDate(targetDateStr);
   if (idx) {
     result.indexClose = idx.indexClose;
     result.indexChange = idx.indexChange;
@@ -414,135 +378,22 @@ async function fetchHistoricalQuotes(targetDateStr, requiredTickers) {
 
   const tpexTickers = new Set(['3211']);
   for (const ticker of requiredTickers) {
-    const price = tpexTickers.has(ticker)
+    let price = tpexTickers.has(ticker)
       ? await fetchTpexStockCloseByDate(ticker, targetDateStr)
       : await fetchTwseStockCloseByDate(ticker, targetDateStr);
 
-    if (price === null) result.errors.push(`ticker:${ticker}(歷史收盤查無)`);
-    else result.stocks[ticker] = price;
-  }
-
-  return result;
-}
-
-async function scrapeYahooWithPlaywright(todayStr, requiredTickers) {
-  if (process.env.VERIFIED_QUOTES_JSON) {
-    return JSON.parse(process.env.VERIFIED_QUOTES_JSON);
-  }
-
-  const [y, m, d] = todayStr.split('-').map(Number);
-  const mm = String(m).padStart(2, '0');
-  const dd = String(d).padStart(2, '0');
-
-  const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({
-    locale: 'zh-TW',
-    timezoneId: 'Asia/Taipei',
-    userAgent:
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  });
-
-  const result = {
-    date: todayStr,
-    indexClose: null,
-    indexChange: null,
-    turnoverYi: null,
-    stocks: {},
-    errors: [],
-  };
-
-  try {
-    const page = await context.newPage();
-    page.setDefaultTimeout(60000);
-
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      await page.goto('https://tw.stock.yahoo.com/t/idx.php', {
-        waitUntil: 'domcontentloaded',
-        timeout: 60000,
-      });
-      await page.waitForTimeout(2500);
-
-      const techTab = page.locator('a:has-text("技術分析"), button:has-text("技術分析")').first();
-      if ((await techTab.count()) > 0) {
-        try {
-          await techTab.click({ timeout: 3000 });
-          await page.waitForTimeout(1500);
-        } catch {
-          // ignore
-        }
-      }
-
-      const frames = [page.mainFrame(), ...page.frames()];
-      for (const frame of frames) {
-        const text = await frame.evaluate(() => document.body?.innerText || '').catch(() => '');
-        const parsed = parseIndexTextLine(text, todayStr);
-        if (parsed) {
-          result.indexClose = parsed.indexClose;
-          result.indexChange = parsed.indexChange;
-          result.turnoverYi = parsed.turnoverYi;
-          break;
-        }
-      }
-
-      if (result.indexClose !== null) break;
-      await page.waitForTimeout(1500);
+    // 若上市/上櫃分類未命中，自動交叉查詢另一市場作為備援
+    if (price === null) {
+      price = tpexTickers.has(ticker)
+        ? await fetchTwseStockCloseByDate(ticker, targetDateStr)
+        : await fetchTpexStockCloseByDate(ticker, targetDateStr);
     }
 
-    if (result.indexClose === null || result.indexChange === null || result.turnoverYi === null) {
-      const fallbackIdx = await fetchHistoricalIndexByDate(todayStr);
-      if (fallbackIdx) {
-        result.indexClose = result.indexClose ?? fallbackIdx.indexClose;
-        result.indexChange = result.indexChange ?? fallbackIdx.indexChange;
-        result.turnoverYi = result.turnoverYi ?? fallbackIdx.turnoverYi;
-      }
+    if (price === null) {
+      result.errors.push(`ticker:${ticker}(官方收盤行情尚未公布或查無資料)`);
+    } else {
+      result.stocks[ticker] = price;
     }
-
-    if (result.indexClose === null) result.errors.push('indexClose');
-    if (result.indexChange === null) result.errors.push('indexChange');
-    if (result.turnoverYi === null) result.errors.push('turnoverYi');
-
-    const quoteUrlMap = {
-      '3211': 'https://tw.stock.yahoo.com/quote/3211.TWO',
-      '7867': 'https://tw.stock.yahoo.com/quote/7867.TW',
-    };
-
-    for (const ticker of requiredTickers) {
-      const qUrl = quoteUrlMap[ticker] || `https://tw.stock.yahoo.com/quote/${ticker}.TW`;
-      await page.goto(qUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
-      await page.waitForTimeout(3000);
-
-      const stockInfo = await page.evaluate(
-        ({ yStr, mmStr, ddStr, mStr, dStr }) => {
-          const mainEl = document.querySelector('#main-0-QuoteHeader-Proxy') || document.body;
-          const fullText = mainEl.innerText || '';
-          const hasCloseLabel = fullText.includes('收盤');
-          const hasTodayDate =
-            fullText.includes(`${yStr}/${mmStr}/${ddStr}`) ||
-            fullText.includes(`${yStr}/${mStr}/${dStr}`) ||
-            fullText.includes(`${mmStr}/${ddStr}`);
-
-          const bigPriceEl =
-            mainEl.querySelector('span[class*="fz(32px)"]') ||
-            mainEl.querySelector('[class*="Fz(32px)"]');
-          const priceRaw = bigPriceEl ? bigPriceEl.innerText.trim() : null;
-
-          return { hasCloseLabel, hasTodayDate, priceRaw };
-        },
-        { yStr: String(y), mmStr: mm, ddStr: dd, mStr: String(m), dStr: String(d) }
-      );
-
-      const p = parseNumber(stockInfo?.priceRaw);
-      const closeOk = Boolean(stockInfo?.hasCloseLabel) || ALLOW_INTRADAY;
-      if (!closeOk || !stockInfo?.hasTodayDate || p === null) {
-        result.errors.push(
-          `ticker:${ticker}(收盤標記=${Boolean(stockInfo?.hasCloseLabel)},今日日期=${Boolean(stockInfo?.hasTodayDate)},價=${stockInfo?.priceRaw})`
-        );
-      } else {
-        result.stocks[ticker] = p;
-      }
-    }
-  } finally {
-    await browser.close();
   }
 
   return result;
@@ -596,9 +447,7 @@ async function writeStatus(statusObj) {
 }
 
 async function main() {
-  const todayTaipeiStr = getTodayTaipeiDateStr();
   const targetDateStr = getTargetDateStr();
-  const isHistoricalReplay = targetDateStr < todayTaipeiStr;
   const updatedAt = getTaipeiIsoTimestamp();
 
   const rawData = await fs.readFile(DATA_PATH, 'utf8');
@@ -655,17 +504,15 @@ async function main() {
 
   let scraped;
   try {
-    scraped = isHistoricalReplay
-      ? await fetchHistoricalQuotes(targetDateStr, requiredTickers)
-      : await scrapeYahooWithPlaywright(targetDateStr, requiredTickers);
+    scraped = await fetchOfficialQuotes(targetDateStr, requiredTickers);
   } catch (err) {
     await writeStatus({
       ok: false,
       skipped: false,
       date: targetDateStr,
-      reason: `行情核實異常: ${err.message}`,
+      reason: `官方行情核實異常: ${err.message}`,
     });
-    console.error(`[FAIL] ${targetDateStr} 行情核實異常: ${err.message}`);
+    console.error(`[FAIL] ${targetDateStr} 官方行情核實異常: ${err.message}`);
     process.exit(1);
   }
 
@@ -675,7 +522,7 @@ async function main() {
       skipped: false,
       date: targetDateStr,
       missingFields: scraped.errors,
-      reason: '部分行情欄位未能核實或非最終收盤值，網站保持不變。',
+      reason: '部分官方收盤行情尚未公布或未能核實，網站保持不變。',
     });
     console.error(`[FAIL] ${targetDateStr} 未能核實欄位: ${scraped.errors.join(', ')}`);
     process.exit(1);
@@ -735,7 +582,7 @@ async function main() {
     ok: true,
     skipped: false,
     date: targetDateStr,
-    mode: isHistoricalReplay ? 'historical' : 'live-yahoo',
+    mode: 'twse-tpex-official',
     calendarFallbackUsed: cal.calendarFallbackUsed,
     isTradingDay: true,
     isMonthLastTradingDay: cal.isMonthLastTradingDay,
@@ -749,7 +596,7 @@ async function main() {
   });
 
   console.log(
-    `[OK] ${targetDateStr} 完成：加權=${scraped.indexClose} (${scraped.indexChange}), 成交值=${scraped.turnoverYi}億, 股價=${JSON.stringify(scraped.stocks)}`
+    `[OK] ${targetDateStr} (證交所/櫃買中心官方資料) 完成：加權=${scraped.indexClose} (${scraped.indexChange}), 成交值=${scraped.turnoverYi}億, 股價=${JSON.stringify(scraped.stocks)}`
   );
 }
 
