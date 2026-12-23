@@ -390,9 +390,6 @@ async function fetchOfficialQuotes(targetDateStr, requiredTickers) {
   return result;
 }
 
-/**
- * 套用已知的成本折讓規則（2026-12-04 起順達折讓手續費 1,051 元，公式 =8950314-1051）
- */
 function normalizeHoldingsForDate(dateStr, holdings) {
   return (holdings || []).map((h) => {
     const copy = { ...h };
@@ -405,9 +402,9 @@ function normalizeHoldingsForDate(dateStr, holdings) {
       endS === 31000 &&
       (Number(copy.costTotal) === 8950314 || Number(copy.costTotal) === 8949263)
     ) {
-      copy.costTotal = 8950314 - 1051; // 8,949,263
+      copy.costTotal = 8950314 - 1051;
       copy.costFormula = '8950314-1051';
-      copy.averageCost = Number((copy.costTotal / endS).toFixed(5)); // 288.6859
+      copy.averageCost = Number((copy.costTotal / endS).toFixed(5));
       if (copy.close !== null && copy.close !== undefined) {
         copy.estimatedProfit = Math.round((Number(copy.close) - copy.averageCost) * endS);
       }
