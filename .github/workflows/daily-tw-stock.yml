@@ -2,7 +2,7 @@ name: 台股每日收盤核實與 Wix 網站自動維護
 
 on:
   schedule:
-    - cron: '30 7 * * 1-5'
+    - cron: '55 7 * * 1-5'
   workflow_dispatch:
     inputs:
       target_dates:
@@ -10,7 +10,7 @@ on:
         required: false
         default: ''
       force_month_end_excel:
-        description: '是否強制立即測試產出當月 Excel 檔 (true/false)'
+        description: '是否強制立即測試產出當月 Excel 檔（true/false）'
         required: false
         default: 'false'
 
@@ -24,58 +24,142 @@ jobs:
       TZ: Asia/Taipei
       WIX_SITE_ID: '54ca04a7-51bf-462b-98f7-cd35482cff4a'
       FORCE_MONTH_END_EXCEL: ${{ github.event.inputs.force_month_end_excel || 'false' }}
-
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install openpyxl
-      - run: |
-          npm install
-          npx playwright install --with-deps chromium
-      - name: 1. 核實證交所交易日曆與收盤行情並更新 data.json（支援補齊日期）
+
+      - name: Install Python Excel dependencies
+        run: pip install openpyxl
+
+      - name: Install Node dependencies
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+
+      - name: Verify TWSE/TPEx calendar & quotes and update data.json
         env:
-          TARGET_DATES_INPUT: ${{ github.event.inputs.target_dates }}
+          TARGET_DATES_INPUT: ${{ github.event.inputs.target_dates || '' }}
         run: |
-          if [ -z "$TARGET_DATES_INPUT" ]; then
-            node scripts/verify-and-build-snapshot.mjs
-          else
-            IFS=',' read -ra DATES <<< "$TARGET_DATES_INPUT"
-            for raw_d in "${DATES[@]}"; do
-              d=$(echo "$raw_d" | xargs)
-              [ -z "$d" ] && continue
-              echo "=== 補齊日期: $d ==="
-              TARGET_DATE_OVERRIDE="$d" node scripts/verify-and-build-snapshot.mjs
-            done
-          fi
-      - name: 2. 發布 data.json 至 Wix 網站
-        continue-on-error: true
-        env:
-          WIX_API_KEY: ${{ secrets.WIX_API_KEY }}
-          WIX_ACCOUNT_ID: ${{ secrets.WIX_ACCOUNT_ID }}
-        run: node scripts/publish-wix.mjs
-      - name: 3. 檢查是否為當月最後交易日並產出 Excel 帳本
-        run: python3 scripts/generate_month_excel.py
-      - name: 4. 將最新 data.json 寫回 GitHub 儲存庫留存歷史
+          node - <<'EOF'
+          import { execFileSync } from 'node:child_process';
+
+          const rawInput = (process.env.TARGET_DATES_INPUT || '').trim();
+          const dates = rawInput
+            ? rawInput.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean)
+            : [''];
+
+          for (const d of dates) {
+            if (d) console.log(`=== 補齊日期: ${d} ===`);
+            const env = { ...process.env };
+            if (d) env.TARGET_DATE_OVERRIDE = d;
+            else delete env.TARGET_DATE_OVERRIDE;
+
+            execFileSync('node', ['scripts/verify-and-build-snapshot.mjs'], {
+              stdio: 'inherit',
+              env,
+            });
+          }
+          EOF
+
+      - name: Check month-end & build Excel ledger if template exists
+        run: |
+          python3 - <<'EOF'
+          import json, os, shutil
+          from datetime import datetime
+          import openpyxl
+
+          status_path = 'outputs/run-status.json'
+          data_path = 'data/data.json'
+          tpl_path = 'template.xlsx' if os.path.exists('template.xlsx') else 'templates/stock-ledger-template.xlsx'
+
+          if not os.path.exists(status_path) or not os.path.exists(data_path):
+              print('[INFO] 缺少 run-status.json 或 data.json，略過月底 Excel 產出。')
+              raise SystemExit(0)
+
+          with open(status_path, 'r', encoding='utf-8') as f:
+              status = json.load(f)
+
+          force_excel = os.environ.get('FORCE_MONTH_END_EXCEL', '').lower() == 'true'
+          if not status.get('isMonthLastTradingDay') and not force_excel:
+              print('[INFO] 非當月最後交易日，略過月底 Excel 產出。')
+              raise SystemExit(0)
+
+          if not os.path.exists(tpl_path):
+              print('[WARN] 找不到 Excel 範本（template.xlsx），略過伺服器端產出。')
+              raise SystemExit(0)
+
+          with open(data_path, 'r', encoding='utf-8') as f:
+              data = json.load(f)
+
+          target_date = status.get('date') or data.get('date')
+          y, m, _ = map(int, target_date.split('-'))
+          roc_y = y - 1911
+          ym_prefix = f'{y:04d}-{m:02d}-'
+          sheets = sorted(
+              [s for s in (data.get('sheets') or []) if str(s.get('date', '')).startswith(ym_prefix)],
+              key=lambda x: x['date'],
+              reverse=True
+          )
+          if not sheets:
+              print('[INFO] 當月無快照可產出 Excel。')
+              raise SystemExit(0)
+
+          os.makedirs('outputs', exist_ok=True)
+          out_name = f'台畜敦南股票買賣記錄-{roc_y}年{m}月.xlsx'
+          out_path = os.path.join('outputs', out_name)
+          shutil.copyfile(tpl_path, out_path)
+
+          wb = openpyxl.load_workbook(out_path)
+          base_ws = wb[wb.sheetnames[0]]
+          for name in list(wb.sheetnames):
+              if name != base_ws.title:
+                  del wb[name]
+
+          for idx, s in enumerate(sheets):
+              _, sm, sd = map(int, s['date'].split('-'))
+              tab_name = f'{sm:02d}{sd:02d}'
+              ws = base_ws if idx == 0 else wb.copy_worksheet(base_ws)
+              ws.title = tab_name
+              ws['A1'] = f'台畜敦南公司 - 股票買賣記錄 - {roc_y}年 {sm}月'
+              ws['E2'] = s.get('indexClose')
+              ws['F2'] = s.get('indexChange')
+              ws['L2'] = s.get('turnoverYi')
+              holdings = s.get('holdings') or []
+              if holdings:
+                  h = holdings[0]
+                  ws['A7'] = f"{h.get('name')}({h.get('ticker')})"
+                  ws['C7'] = h.get('openingShares')
+                  ws['L7'] = h.get('costFormula') and f"={h['costFormula']}" or h.get('costTotal')
+                  ws['M7'] = h.get('close')
+                  ls = s.get('ledgerSummary') or {}
+                  un = ls.get('unrealized') or {}
+                  ws['R8'] = un.get('cumulativePrevious')
+
+          wb.save(out_path)
+          print(f'[OK] 已產出月底 Excel: {out_path}')
+          EOF
+
+      - name: Commit updated data.json back to repository
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/data.json
           if ! git diff --cached --quiet; then
-            git commit -m "chore: update Taiwan stock data.json ($(date +%Y-%m-%d))"
+            git commit -m "chore: update official TWSE/TPEx snapshot ($(TZ=Asia/Taipei date +%Y-%m-%d))"
             git push
+          else
+            echo "[INFO] data.json 無變更，略過 commit。"
           fi
-      - name: 5. 上傳月底 Excel 至 Artifacts
+
+      - name: Upload month-end Excel artifact if generated
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: monthly-stock-excel-${{ github.run_number }}
-          path: |
-            outputs/*.xlsx
-            outputs/run-status.json
+          name: month-end-stock-ledger
+          path: outputs/*.xlsx
           if-no-files-found: ignore
-          retention-days: 90
