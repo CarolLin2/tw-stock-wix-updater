@@ -390,12 +390,37 @@ async function fetchOfficialQuotes(targetDateStr, requiredTickers) {
   return result;
 }
 
+/**
+ * 套用已知的成本折讓規則（2026-12-04 起順達折讓手續費 1,051 元，公式 =8950314-1051）
+ */
+function normalizeHoldingsForDate(dateStr, holdings) {
+  return (holdings || []).map((h) => {
+    const copy = { ...h };
+    const ticker = String(copy.ticker || '').trim();
+    const endS = Number(copy.endingShares ?? 0);
+
+    if (
+      dateStr >= '2026-12-04' &&
+      ticker === '3211' &&
+      endS === 31000 &&
+      (Number(copy.costTotal) === 8950314 || Number(copy.costTotal) === 8949263)
+    ) {
+      copy.costTotal = 8950314 - 1051; // 8,949,263
+      copy.costFormula = '8950314-1051';
+      copy.averageCost = Number((copy.costTotal / endS).toFixed(5)); // 288.6859
+      if (copy.close !== null && copy.close !== undefined) {
+        copy.estimatedProfit = Math.round((Number(copy.close) - copy.averageCost) * endS);
+      }
+    }
+    return copy;
+  });
+}
+
 function buildUpdatedHoldings(prevHoldings, prevDate, targetDateStr, stockPrices) {
   const isNewDay = prevDate !== targetDateStr;
 
-  return prevHoldings
+  const updated = prevHoldings
     .filter((h) => {
-      // 前一交易日已全數出售（期末股數 <= 0）的持股，於下一交易日不再保留於未出售清單
       if (isNewDay && Number(h.endingShares ?? 0) <= 0) return false;
       return true;
     })
@@ -434,18 +459,17 @@ function buildUpdatedHoldings(prevHoldings, prevDate, targetDateStr, stockPrices
         totalValue,
       };
     });
+
+  return normalizeHoldingsForDate(targetDateStr, updated);
 }
 
-/**
- * 全時間軸重算「已實現」與「未實現」雙列損益結轉（支援同月逐日累加、跨月結轉、跨年已實現歸零）
- */
 function recomputeAllSheetsLedgerSummary(sortedSheetsAsc) {
   let prevDate = null;
   let prevRealized = null;
   let prevUnrealized = null;
 
-  return sortedSheetsAsc.map((s) => {
-    const holdings = s.holdings || [];
+  return sortedSheetsAsc.map((rawSheet) => {
+    const holdings = normalizeHoldingsForDate(rawSheet.date, rawSheet.holdings || []);
     let daySaleProfit = 0;
     let dayEstProfit = 0;
 
@@ -461,10 +485,10 @@ function recomputeAllSheetsLedgerSummary(sortedSheetsAsc) {
     let unrealizedPrev = 0;
 
     if (!prevDate) {
-      if (s.ledgerSummary) {
-        realizedPrev = Number(s.ledgerSummary.realized?.cumulativePrevious ?? 0);
-        realizedMonth = Number(s.ledgerSummary.realized?.monthValue ?? daySaleProfit);
-        unrealizedPrev = Number(s.ledgerSummary.unrealized?.cumulativePrevious ?? 0);
+      if (rawSheet.ledgerSummary) {
+        realizedPrev = Number(rawSheet.ledgerSummary.realized?.cumulativePrevious ?? 0);
+        realizedMonth = Number(rawSheet.ledgerSummary.realized?.monthValue ?? daySaleProfit);
+        unrealizedPrev = Number(rawSheet.ledgerSummary.unrealized?.cumulativePrevious ?? 0);
       } else {
         const rh = holdings.find((h) => h.investmentStatus === '已實現');
         const uh = holdings.find((h) => h.investmentStatus === '未實現');
@@ -473,8 +497,8 @@ function recomputeAllSheetsLedgerSummary(sortedSheetsAsc) {
         unrealizedPrev = uh ? Number(uh.cumulativePrevious ?? 0) : 0;
       }
     } else {
-      const isNewYear = s.date.slice(0, 4) !== prevDate.slice(0, 4);
-      const isNewMonth = s.date.slice(0, 7) !== prevDate.slice(0, 7);
+      const isNewYear = rawSheet.date.slice(0, 4) !== prevDate.slice(0, 4);
+      const isNewMonth = rawSheet.date.slice(0, 7) !== prevDate.slice(0, 7);
 
       if (isNewYear) {
         realizedPrev = 0;
@@ -508,12 +532,25 @@ function recomputeAllSheetsLedgerSummary(sortedSheetsAsc) {
       },
     };
 
-    prevDate = s.date;
+    const syncedHoldings = holdings.map((h) => {
+      if (h.investmentStatus === '未實現' && Number(h.endingShares ?? 0) > 0) {
+        return {
+          ...h,
+          monthValue: unrealizedMonth,
+          cumulativePrevious: unrealizedPrev,
+          totalValue: unrealizedTotal,
+        };
+      }
+      return h;
+    });
+
+    prevDate = rawSheet.date;
     prevRealized = ledgerSummary.realized;
     prevUnrealized = ledgerSummary.unrealized;
 
     return {
-      ...s,
+      ...rawSheet,
+      holdings: syncedHoldings,
       ledgerSummary,
     };
   });
@@ -570,7 +607,6 @@ async function main() {
     });
   }
 
-  // 若 targetDateStr 當天已存在手動編輯過的交易紀錄（例如當日新增買賣），優先以其為基底更新收盤價
   const sameDayExisting = sheets.find((s) => s && s.date === targetDateStr);
   const priorSheets = sheets
     .filter((s) => s && s.date < targetDateStr)
@@ -647,6 +683,7 @@ async function main() {
   sheets = recomputeAllSheetsLedgerSummary(sheets);
 
   const latestSnap = sheets[sheets.length - 1];
+  const savedTargetSnap = sheets.find((s) => s.date === targetDateStr) || latestSnap;
 
   const nextData = {
     ...baseData,
@@ -677,7 +714,7 @@ async function main() {
       turnoverYi: scraped.turnoverYi,
       stocks: scraped.stocks,
     },
-    ledgerSummary: daySnapshot.ledgerSummary,
+    ledgerSummary: savedTargetSnap.ledgerSummary,
   });
 
   console.log(
