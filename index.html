@@ -124,11 +124,12 @@
       border-bottom: 2px solid #000;
       font-weight: 500;
     }
-    tbody tr:last-child td.summary-side {
-      border-bottom: 2px solid #000;
+    .row-total td.summary-side {
+      font-weight: 400;
     }
-    td.empty-after-total {
-      border: none !important;
+    td.summary-blank {
+      border-top: 1px solid #666;
+      border-bottom: 1px solid #666;
     }
     .text-left { text-align: left; }
     .text-center { text-align: center; }
@@ -213,7 +214,7 @@
       if (val === null || val === undefined || val === '') return '';
       const num = Number(val);
       if (Number.isNaN(num)) return '';
-      if (num === 0 && !showZero) return '';
+      if (Math.round(num) === 0 && !showZero) return '';
       return Math.round(num).toLocaleString('en-US');
     }
 
@@ -249,8 +250,99 @@
 
     function clsProfit(val) {
       const num = Number(val);
-      if (!Number.isNaN(num) && num < 0) return 'neg';
+      if (!Number.isNaN(num) && Math.round(num) < 0) return 'neg';
       return 'pos';
+    }
+
+    /**
+     * 依會計跨月／跨年結轉規則，按日期由舊到新計算每一天的「已實現」與「未實現」損益四欄：
+     * - 同月內：累計至上期維持不動；已實現「本月」= 前一日已實現「本月」 + 當日出售損益合計
+     * - 跨月份（同年度）：已實現「本月」歸 0 重新累加，上月已實現「合計」->「累計至上期」；上月未實現「合計」->「累計至上期」
+     * - 跨年度（如 116/01/04）：已實現「本月 / 累計至上期 / 合計」歸 0 重新計算當日出售損益；上年底未實現「合計」->「累計至上期」
+     */
+    function computeLedgerTimeline(sortedSheetsAsc) {
+      const ledgerMap = new Map();
+      let prevDate = null;
+      let prevRealized = null;
+      let prevUnrealized = null;
+
+      for (const s of sortedSheetsAsc) {
+        const holdings = s.holdings || [];
+        let daySaleProfit = 0;
+        let dayEstProfit = 0;
+
+        for (const h of holdings) {
+          daySaleProfit += Number(h.realizedProfit || 0);
+          if (Number(h.endingShares ?? 0) > 0) {
+            dayEstProfit += Number(h.estimatedProfit || 0);
+          }
+        }
+
+        let realizedPrev = 0;
+        let realizedMonth = 0;
+        let unrealizedPrev = 0;
+
+        if (!prevDate) {
+          // 歷史第一筆（如 2026-10-01）：讀取檔案內既有的初始期初累計值
+          if (s.ledgerSummary) {
+            realizedPrev = Number(s.ledgerSummary.realized?.cumulativePrevious ?? 0);
+            realizedMonth = Number(s.ledgerSummary.realized?.monthValue ?? daySaleProfit);
+            unrealizedPrev = Number(s.ledgerSummary.unrealized?.cumulativePrevious ?? 0);
+          } else {
+            const rh = holdings.find(h => h.investmentStatus === '已實現');
+            const uh = holdings.find(h => h.investmentStatus === '未實現');
+            realizedPrev = rh ? Number(rh.cumulativePrevious ?? 0) : 0;
+            realizedMonth = daySaleProfit || (rh ? Number(rh.monthValue ?? 0) : 0);
+            unrealizedPrev = uh ? Number(uh.cumulativePrevious ?? 0) : 0;
+          }
+        } else {
+          const isNewYear = s.date.slice(0, 4) !== prevDate.slice(0, 4);
+          const isNewMonth = s.date.slice(0, 7) !== prevDate.slice(0, 7);
+
+          if (isNewYear) {
+            // 跨年度：已實現歸 0 重新起算；未實現將去年底「合計」結轉至「累計至上期」
+            realizedPrev = 0;
+            realizedMonth = daySaleProfit;
+            unrealizedPrev = prevUnrealized.totalValue;
+          } else if (isNewMonth) {
+            // 跨月份（同年度）：已實現與未實現皆將上月底「合計」結轉至「累計至上期」，已實現「本月」歸 0 重新累加
+            realizedPrev = prevRealized.totalValue;
+            realizedMonth = daySaleProfit;
+            unrealizedPrev = prevUnrealized.totalValue;
+          } else {
+            // 同月份後續日期：累計至上期維持不動，已實現「本月」= 前一日已實現「本月」 + 當日出售損益
+            realizedPrev = prevRealized.cumulativePrevious;
+            realizedMonth = prevRealized.monthValue + daySaleProfit;
+            unrealizedPrev = prevUnrealized.cumulativePrevious;
+          }
+        }
+
+        const realizedTotal = realizedMonth + realizedPrev;
+        const unrealizedMonth = dayEstProfit - unrealizedPrev;
+        const unrealizedTotal = unrealizedMonth + unrealizedPrev;
+
+        const summary = {
+          daySaleProfit,
+          dayEstProfit,
+          realized: {
+            monthValue: realizedMonth,
+            cumulativePrevious: realizedPrev,
+            totalValue: realizedTotal
+          },
+          unrealized: {
+            monthValue: unrealizedMonth,
+            cumulativePrevious: unrealizedPrev,
+            totalValue: unrealizedTotal
+          }
+        };
+
+        ledgerMap.set(s.date, summary);
+        prevDate = s.date;
+        prevRealized = summary.realized;
+        prevUnrealized = summary.unrealized;
+      }
+
+      return ledgerMap;
     }
 
     function setXmlCell(doc, rowEl, colLetter, rowNum, styleIdx, opts = {}) {
@@ -293,14 +385,13 @@
       }
     }
 
-    function populateSheetXmlFromTemplate(baseSheetXml, daySheet, allSheets, isFirstTab) {
+    function populateSheetXmlFromTemplate(baseSheetXml, daySheet, ledger, prevTabNameInSameMonth, isFirstTab) {
       const parser = new DOMParser();
       const doc = parser.parseFromString(baseSheetXml, 'application/xml');
       const sheetData = doc.getElementsByTagNameNS(NS_MAIN, 'sheetData')[0];
       const rows = Array.from(sheetData.getElementsByTagNameNS(NS_MAIN, 'row'));
       const getRow = (rNum) => rows.find(r => Number(r.getAttribute('r')) === rNum);
 
-      // 非第一個分頁取消 tabSelected，避免打開 Excel 時全選所有工作表
       const sheetViews = doc.getElementsByTagNameNS(NS_MAIN, 'sheetView');
       if (sheetViews.length > 0) {
         if (isFirstTab) sheetViews[0].setAttribute('tabSelected', '1');
@@ -311,7 +402,6 @@
       const r1 = getRow(1);
       const r2 = getRow(2);
 
-      // 更新標題與當日大盤行情（完全保留母版儲存格 style index）
       setXmlCell(doc, r1, 'A', 1, '1', { text: `台畜敦南公司 - 股票買賣記錄 - ${p.rocYear}年 ${p.month}月` });
       setXmlCell(doc, r2, 'A', 2, '52', { text: `日期: ${p.rocYear}年 ${p.mm}月${p.dd}日 ( ${p.weekday} )` });
       setXmlCell(doc, r2, 'E', 2, '57', { number: daySheet.indexClose });
@@ -320,41 +410,13 @@
 
       const holdings = daySheet.holdings || [];
       const count = Math.max(1, holdings.length);
-      const extraRows = count - 1; // 母版預設第 7 列為持股，第 8 列為合計
-
-      // 找出已實現與未實現的累計值（若當月只有未實現持股，從歷史快照找最近一筆已實現累計至上期，如 6001087.666666666）
-      let realizedMonth = 0;
-      let realizedPrev = null;
-      let unrealizedPrev = 0;
-
-      holdings.forEach(h => {
-        if (h.investmentStatus === '已實現') {
-          realizedMonth += Number(h.monthValue ?? h.realizedProfit ?? 0);
-          realizedPrev = (realizedPrev ?? 0) + Number(h.cumulativePrevious ?? 0);
-        } else {
-          unrealizedPrev += Number(h.cumulativePrevious ?? 0);
-        }
-      });
-
-      if (realizedPrev === null) {
-        const prior = allSheets.filter(s => s.date <= daySheet.date).sort((a, b) => b.date.localeCompare(a.date));
-        for (const s of prior) {
-          const rh = (s.holdings || []).find(h => h.investmentStatus === '已實現');
-          if (rh) {
-            // 若為賣出當月之後的月份，累計至上期即為該筆已實現最終 totalValue
-            const sameMonth = s.date.slice(0, 7) === daySheet.date.slice(0, 7);
-            realizedPrev = sameMonth ? Number(rh.cumulativePrevious ?? 0) : Number(rh.totalValue ?? rh.cumulativePrevious ?? 0);
-            if (sameMonth) realizedMonth = Number(rh.monthValue ?? rh.realizedProfit ?? 0);
-            break;
-          }
-        }
-        if (realizedPrev === null) realizedPrev = 0;
-      }
+      const extraRows = count - 1;
+      const totR = 8 + extraRows;
+      const lastStockR = 7 + extraRows;
 
       const templateStockRow = getRow(7);
       const templateTotalRow = getRow(8);
 
-      // 若當日持股超過 1 檔（例如 10月、11月初有特力屋+順達 2 檔），將第 8 列以後往下平移並複製第 7 列樣式
       if (extraRows > 0) {
         rows.forEach(r => {
           const oldR = Number(r.getAttribute('r'));
@@ -369,7 +431,6 @@
           }
         });
 
-        // 同步平移底部備註合併儲存格 J13:N14
         const merges = Array.from(doc.getElementsByTagNameNS(NS_MAIN, 'mergeCell'));
         merges.forEach(m => {
           if (m.getAttribute('ref') === 'J13:N14') {
@@ -390,7 +451,6 @@
         }
       }
 
-      // 逐列填入每一檔持股明細與原生 Excel 公式
       const updatedRows = Array.from(sheetData.getElementsByTagNameNS(NS_MAIN, 'row'));
       const findUpdatedRow = (rNum) => updatedRows.find(r => Number(r.getAttribute('r')) === rNum);
 
@@ -433,12 +493,27 @@
           setXmlCell(doc, rowEl, 'N', rNum, '78', { number: 0 });
         }
 
-        // 右側 P~S 欄：第 7 列固定放「已實現」，中間多出的持股列留空框線
+        // 右側 P~S 欄第 7 列：固定放「已實現」與跨日累加公式
         if (i === 0) {
           setXmlCell(doc, rowEl, 'P', rNum, '41', { text: '已實現' });
-          setXmlCell(doc, rowEl, 'Q', rNum, '42', { number: Math.round(realizedMonth) });
-          setXmlCell(doc, rowEl, 'R', rNum, '83', { number: realizedPrev });
-          setXmlCell(doc, rowEl, 'S', rNum, '82', { formula: `Q${rNum}+R${rNum}`, value: realizedMonth + realizedPrev });
+          if (prevTabNameInSameMonth) {
+            // 同月第 2 個交易日起：前一日已實現「本月」(Q7) + 當日「本日出售(損)益」合計 (J{totR})
+            setXmlCell(doc, rowEl, 'Q', rNum, '42', {
+              formula: `'${prevTabNameInSameMonth}'!Q7+J${totR}`,
+              value: Math.round(ledger.realized.monthValue)
+            });
+          } else {
+            // 每月第 1 個交易日：歸 0 起算（等於當日出售損益合計 J{totR}）
+            setXmlCell(doc, rowEl, 'Q', rNum, '42', {
+              formula: `J${totR}`,
+              value: Math.round(ledger.realized.monthValue)
+            });
+          }
+          setXmlCell(doc, rowEl, 'R', rNum, '83', { number: ledger.realized.cumulativePrevious });
+          setXmlCell(doc, rowEl, 'S', rNum, '82', {
+            formula: `Q${rNum}+R${rNum}`,
+            value: ledger.realized.totalValue
+          });
         } else {
           setXmlCell(doc, rowEl, 'P', rNum, '41', {});
           setXmlCell(doc, rowEl, 'Q', rNum, '42', {});
@@ -447,17 +522,13 @@
         }
       }
 
-      // 更新合計列（第 8 + extraRows 列）與右側「未實現」損益列
-      const totR = 8 + extraRows;
-      const lastStockR = 7 + extraRows;
+      // 合計列與右側「未實現」損益列
       const totRowEl = findUpdatedRow(totR);
-
       let sumJ = 0, sumL = 0, sumN = 0;
       holdings.forEach(h => {
         sumJ += Number(h.realizedProfit || 0);
         sumL += Number(h.costTotal || 0);
-        const endS = Number(h.endingShares || 0);
-        if (endS > 0) sumN += Number(h.estimatedProfit || 0);
+        if (Number(h.endingShares || 0) > 0) sumN += Number(h.estimatedProfit || 0);
       });
 
       setXmlCell(doc, totRowEl, 'A', totR, '50', { text: '合計' });
@@ -466,25 +537,30 @@
       setXmlCell(doc, totRowEl, 'M', totR, '65', {});
       setXmlCell(doc, totRowEl, 'N', totR, '79', { formula: `SUM(N7:N${lastStockR})`, value: Math.round(sumN) });
 
-      const unMonth = Math.round(sumN - unrealizedPrev);
       setXmlCell(doc, totRowEl, 'P', totR, '43', { text: '未實現' });
-      setXmlCell(doc, totRowEl, 'Q', totR, '80', { formula: `N${totR}-R${totR}`, value: unMonth });
-      setXmlCell(doc, totRowEl, 'R', totR, '80', { number: Math.round(unrealizedPrev) });
-      setXmlCell(doc, totRowEl, 'S', totR, '81', { formula: `SUM(Q${totR}:R${totR})`, value: unMonth + Math.round(unrealizedPrev) });
+      setXmlCell(doc, totRowEl, 'Q', totR, '80', {
+        formula: `N${totR}-R${totR}`,
+        value: Math.round(ledger.unrealized.monthValue)
+      });
+      setXmlCell(doc, totRowEl, 'R', totR, '80', { number: Math.round(ledger.unrealized.cumulativePrevious) });
+      setXmlCell(doc, totRowEl, 'S', totR, '81', {
+        formula: `SUM(Q${totR}:R${totR})`,
+        value: Math.round(ledger.unrealized.totalValue)
+      });
 
       return new XMLSerializer().serializeToString(doc);
     }
 
-    async function exportExactTemplateExcel(currentMonth, allSheets, btnEl) {
+    async function exportExactTemplateExcel(currentMonth, allSheets, ledgerMap, btnEl) {
       if (typeof JSZip === 'undefined') {
         alert('Excel 打包元件載入中，請稍候 2 秒再試一次。');
         return;
       }
-      const monthSheets = allSheets
+      const monthSheetsDesc = allSheets
         .filter(s => s.date.startsWith(currentMonth))
         .sort((a, b) => b.date.localeCompare(a.date)); // 分頁由新到舊：1222, 1221... 1201
 
-      if (monthSheets.length === 0) {
+      if (monthSheetsDesc.length === 0) {
         alert('本月尚無資料可匯出。');
         return;
       }
@@ -506,7 +582,6 @@
         const hasPrinter1 = Boolean(zip.file('xl/printerSettings/printerSettings1.bin'));
         const printer1Bytes = hasPrinter1 ? await zip.file('xl/printerSettings/printerSettings1.bin').async('uint8array') : null;
 
-        // 清除母版內原有的所有舊分頁、舊關聯與 calcChain
         Object.keys(zip.files).forEach(fn => {
           if (fn.startsWith('xl/worksheets/sheet') && fn.endsWith('.xml')) zip.remove(fn);
           if (fn.startsWith('xl/worksheets/_rels/sheet')) zip.remove(fn);
@@ -514,16 +589,23 @@
           if (fn === 'xl/calcChain.xml') zip.remove(fn);
         });
 
-        // 依當月每一天產生工作表 XML
         const tabNames = [];
-        for (let i = 0; i < monthSheets.length; i++) {
-          const s = monthSheets[i];
+        for (let i = 0; i < monthSheetsDesc.length; i++) {
+          const s = monthSheetsDesc[i];
           const sp = toRocParts(s.date);
           const tabName = `${sp.mm}${sp.dd}`;
           tabNames.push(tabName);
-          const idx = i + 1;
 
-          const newXml = populateSheetXmlFromTemplate(baseSheetXml, s, allSheets, i === 0);
+          // 因為 monthSheetsDesc 是由新到舊排列，它的「前一個交易日」在陣列中的索引是 i + 1
+          let prevTabNameInSameMonth = null;
+          if (i + 1 < monthSheetsDesc.length) {
+            const prevParts = toRocParts(monthSheetsDesc[i + 1].date);
+            prevTabNameInSameMonth = `${prevParts.mm}${prevParts.dd}`;
+          }
+
+          const ledger = ledgerMap.get(s.date);
+          const idx = i + 1;
+          const newXml = populateSheetXmlFromTemplate(baseSheetXml, s, ledger, prevTabNameInSameMonth, i === 0);
           zip.file(`xl/worksheets/sheet${idx}.xml`, newXml);
 
           if (printer1Bytes) {
@@ -533,10 +615,8 @@
           }
         }
 
-        // 更新 xl/_rels/workbook.xml.rels
         let wbRels = await zip.file('xl/_rels/workbook.xml.rels').async('string');
-        const relParser = new DOMParser();
-        const relDoc = relParser.parseFromString(wbRels, 'application/xml');
+        const relDoc = new DOMParser().parseFromString(wbRels, 'application/xml');
         const relRoot = relDoc.documentElement;
         const relNs = 'http://schemas.openxmlformats.org/package/2006/relationships';
         const nonSheetRels = [];
@@ -563,7 +643,6 @@
         });
         zip.file('xl/_rels/workbook.xml.rels', new XMLSerializer().serializeToString(relDoc));
 
-        // 更新 xl/workbook.xml 的 <sheets> 與列印範圍 <definedNames>，並讓開啟時重算公式快取
         let wbXml = await zip.file('xl/workbook.xml').async('string');
         const sheetsTag = `<sheets>${tabNames.map((name, i) => `<sheet name="${name}" sheetId="${2900 - i}" r:id="rId${i + 1}"/>`).join('')}</sheets>`;
         wbXml = wbXml.replace(/<sheets>[\s\S]*?<\/sheets>/, sheetsTag);
@@ -575,7 +654,6 @@
         wbXml = wbXml.replace(/<calcPr[^>]*\/>/, '<calcPr calcId="191029" fullCalcOnLoad="1"/>');
         zip.file('xl/workbook.xml', wbXml);
 
-        // 更新 [Content_Types].xml
         let ctXml = await zip.file('[Content_Types].xml').async('string');
         const ctDoc = new DOMParser().parseFromString(ctXml, 'application/xml');
         const ctRoot = ctDoc.documentElement;
@@ -598,7 +676,7 @@
 
         const outBlob = await zip.generateAsync({
           type: 'blob',
-          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          mimeType: 'application/vnd.openxmlformats.officedocument.spreadsheetml.sheet'
         });
 
         const [yy, mm] = currentMonth.split('-').map(Number);
@@ -643,7 +721,8 @@
             indexChange: raw.indexChange,
             turnoverYi: raw.turnoverYi,
             updatedAt: raw.updatedAt,
-            holdings: raw.holdings || []
+            holdings: raw.holdings || [],
+            ledgerSummary: raw.ledgerSummary
           });
         }
 
@@ -660,6 +739,9 @@
           }
         }
 
+        // 依跨月與跨年規則計算所有交易日的「已實現」與「未實現」四欄彙總
+        const ledgerMap = computeLedgerTimeline(allSheets);
+
         const months = Array.from(new Set(allSheets.map(s => s.date.slice(0, 7)))).sort().reverse();
         let currentDate = raw.date || allSheets[allSheets.length - 1]?.date;
         let currentMonth = currentDate.slice(0, 7);
@@ -673,6 +755,7 @@
           if (!activeSheet) return;
           currentDate = activeSheet.date;
 
+          const ledger = ledgerMap.get(activeSheet.date);
           const p = toRocParts(activeSheet.date);
           const changeNum = Number(activeSheet.indexChange || 0);
           const changeSign = changeNum > 0 ? '+' : '';
@@ -687,13 +770,34 @@
           holdings.forEach(h => {
             sumRealized += Number(h.realizedProfit || 0);
             sumCostTotal += Number(h.costTotal || 0);
-            sumEstProfit += Number(h.estimatedProfit || 0);
+            if (Number(h.endingShares ?? 0) > 0) {
+              sumEstProfit += Number(h.estimatedProfit || 0);
+            }
           });
 
-          const rowsHtml = holdings.map(h => {
+          // 右側損益區塊：第 1 列固定顯示「已實現」，合計列固定顯示「未實現」（與 Excel 雙列結構完全一致）
+          const rowsHtml = holdings.map((h, idx) => {
             const perShareSale = (h.salePrice && h.soldShares)
               ? fmtPrice(h.salePrice / h.soldShares)
               : '';
+
+            let rightSideHtml = '';
+            if (idx === 0) {
+              rightSideHtml = `
+                <td class="text-center summary-side">已實現</td>
+                <td class="summary-side ${clsProfit(ledger.realized.monthValue)}">${fmtInt(ledger.realized.monthValue, true)}</td>
+                <td class="summary-side ${clsProfit(ledger.realized.cumulativePrevious)}">${fmtInt(ledger.realized.cumulativePrevious, true)}</td>
+                <td class="summary-side ${clsProfit(ledger.realized.totalValue)}">${fmtInt(ledger.realized.totalValue, true)}</td>
+              `;
+            } else {
+              rightSideHtml = `
+                <td class="summary-blank"></td>
+                <td class="summary-blank"></td>
+                <td class="summary-blank"></td>
+                <td class="summary-blank"></td>
+              `;
+            }
+
             return `
               <tr>
                 <td class="text-left">${h.name}(${h.ticker})</td>
@@ -709,10 +813,7 @@
                 <td>${fmtInt(h.costTotal, true)}</td>
                 <td>${fmtDec(h.close, 2)}</td>
                 <td class="group-right ${clsProfit(h.estimatedProfit)}">${fmtInt(h.estimatedProfit, true)}</td>
-                <td class="text-center summary-side">${h.investmentStatus || ''}</td>
-                <td class="summary-side ${clsProfit(h.monthValue)}">${fmtInt(h.monthValue, true)}</td>
-                <td class="summary-side ${clsProfit(h.cumulativePrevious)}">${fmtInt(h.cumulativePrevious, true)}</td>
-                <td class="summary-side ${clsProfit(h.totalValue)}">${fmtInt(h.totalValue, true)}</td>
+                ${rightSideHtml}
               </tr>
             `;
           }).join('');
@@ -799,7 +900,10 @@
                     <td>${fmtInt(sumCostTotal, true)}</td>
                     <td></td>
                     <td class="group-right ${clsProfit(sumEstProfit)}">${fmtInt(sumEstProfit, true)}</td>
-                    <td class="empty-after-total" colspan="4"></td>
+                    <td class="text-center summary-side">未實現</td>
+                    <td class="summary-side ${clsProfit(ledger.unrealized.monthValue)}">${fmtInt(ledger.unrealized.monthValue, true)}</td>
+                    <td class="summary-side ${clsProfit(ledger.unrealized.cumulativePrevious)}">${fmtInt(ledger.unrealized.cumulativePrevious, true)}</td>
+                    <td class="summary-side ${clsProfit(ledger.unrealized.totalValue)}">${fmtInt(ledger.unrealized.totalValue, true)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -825,7 +929,7 @@
           });
 
           document.getElementById('downloadExcelBtn').addEventListener('click', (e) => {
-            exportExactTemplateExcel(currentMonth, allSheets, e.currentTarget);
+            exportExactTemplateExcel(currentMonth, allSheets, ledgerMap, e.currentTarget);
           });
 
           document.querySelectorAll('.tab-btn').forEach(btn => {
