@@ -1233,6 +1233,441 @@
       ]
     },
     {
+      "date": "2026-11-10",
+      "indexClose": 42711.92,
+      "indexChange": 1050.22,
+      "turnoverYi": 10340.12,
+      "updatedAt": "2026-12-23T10:01:42+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 260.5,
+          "estimatedProfit": -874814,
+          "investmentStatus": "未實現",
+          "monthValue": 111766,
+          "cumulativePrevious": -986580,
+          "totalValue": -874814
+        }
+      ]
+    },
+    {
+      "date": "2026-11-11",
+      "indexClose": 44257.15,
+      "indexChange": 1545.23,
+      "turnoverYi": 8762.95,
+      "updatedAt": "2026-12-23T10:05:53+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 260.5,
+          "estimatedProfit": -874814,
+          "investmentStatus": "未實現",
+          "monthValue": 111766,
+          "cumulativePrevious": -986580,
+          "totalValue": -874814
+        }
+      ]
+    },
+    {
+      "date": "2026-11-12",
+      "indexClose": 43091.87,
+      "indexChange": -1165.28,
+      "turnoverYi": 10568.42,
+      "updatedAt": "2026-12-23T10:05:56+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 249,
+          "estimatedProfit": -1231314,
+          "investmentStatus": "未實現",
+          "monthValue": -244734,
+          "cumulativePrevious": -986580,
+          "totalValue": -1231314
+        }
+      ]
+    },
+    {
+      "date": "2026-11-13",
+      "indexClose": 43675.12,
+      "indexChange": 583.25,
+      "turnoverYi": 9515.8,
+      "updatedAt": "2026-12-23T10:06:03+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 254.5,
+          "estimatedProfit": -1060814,
+          "investmentStatus": "未實現",
+          "monthValue": -74234,
+          "cumulativePrevious": -986580,
+          "totalValue": -1060814
+        }
+      ]
+    },
+    {
+      "date": "2026-11-16",
+      "indexClose": 41040.08,
+      "indexChange": -2635.04,
+      "turnoverYi": 9031.15,
+      "updatedAt": "2026-12-23T10:06:06+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 229.5,
+          "estimatedProfit": -1835814,
+          "investmentStatus": "未實現",
+          "monthValue": -849234,
+          "cumulativePrevious": -986580,
+          "totalValue": -1835814
+        }
+      ]
+    },
+    {
+      "date": "2026-11-17",
+      "indexClose": 40092.11,
+      "indexChange": -947.97,
+      "turnoverYi": 10128.68,
+      "updatedAt": "2026-12-23T10:06:08+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 215,
+          "estimatedProfit": -2285314,
+          "investmentStatus": "未實現",
+          "monthValue": -1298734,
+          "cumulativePrevious": -986580,
+          "totalValue": -2285314
+        }
+      ]
+    },
+    {
+      "date": "2026-11-18",
+      "indexClose": 40194.91,
+      "indexChange": 102.8,
+      "turnoverYi": 10751.74,
+      "updatedAt": "2026-12-23T10:07:08+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 209,
+          "estimatedProfit": -2471314,
+          "investmentStatus": "未實現",
+          "monthValue": -1484734,
+          "cumulativePrevious": -986580,
+          "totalValue": -2471314
+        }
+      ]
+    },
+    {
+      "date": "2026-11-19",
+      "indexClose": 38426.89,
+      "indexChange": -1768.02,
+      "turnoverYi": 9429.89,
+      "updatedAt": "2026-12-23T10:07:15+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 190,
+          "estimatedProfit": -3060314,
+          "investmentStatus": "未實現",
+          "monthValue": -2073734,
+          "cumulativePrevious": -986580,
+          "totalValue": -3060314
+        }
+      ]
+    },
+    {
+      "date": "2026-11-20",
+      "indexClose": 36033.29,
+      "indexChange": -2393.6,
+      "turnoverYi": 9353.1,
+      "updatedAt": "2026-12-23T10:07:20+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 171,
+          "estimatedProfit": -3649314,
+          "investmentStatus": "未實現",
+          "monthValue": -2662734,
+          "cumulativePrevious": -986580,
+          "totalValue": -3649314
+        }
+      ]
+    },
+    {
+      "date": "2026-11-23",
+      "indexClose": 36811.89,
+      "indexChange": 778.6,
+      "turnoverYi": 11137.43,
+      "updatedAt": "2026-12-23T10:08:03+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 172.5,
+          "estimatedProfit": -3602814,
+          "investmentStatus": "未實現",
+          "monthValue": -2616234,
+          "cumulativePrevious": -986580,
+          "totalValue": -3602814
+        }
+      ]
+    },
+    {
+      "date": "2026-11-24",
+      "indexClose": 40122.35,
+      "indexChange": 3310.46,
+      "turnoverYi": 4325.6,
+      "updatedAt": "2026-12-23T10:08:33+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 189.5,
+          "estimatedProfit": -3075814,
+          "investmentStatus": "未實現",
+          "monthValue": -2089234,
+          "cumulativePrevious": -986580,
+          "totalValue": -3075814
+        }
+      ]
+    },
+    {
+      "date": "2026-11-25",
+      "indexClose": 38195.43,
+      "indexChange": -1926.92,
+      "turnoverYi": 12297.62,
+      "updatedAt": "2026-12-23T10:08:39+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 175.5,
+          "estimatedProfit": -3509814,
+          "investmentStatus": "未實現",
+          "monthValue": -2523234,
+          "cumulativePrevious": -986580,
+          "totalValue": -3509814
+        }
+      ]
+    },
+    {
+      "date": "2026-11-26",
+      "indexClose": 39151.81,
+      "indexChange": 956.38,
+      "turnoverYi": 8453.37,
+      "updatedAt": "2026-12-23T10:09:06+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 187,
+          "estimatedProfit": -3153314,
+          "investmentStatus": "未實現",
+          "monthValue": -2166734,
+          "cumulativePrevious": -986580,
+          "totalValue": -3153314
+        }
+      ]
+    },
+    {
+      "date": "2026-11-27",
+      "indexClose": 39308.08,
+      "indexChange": 156.27,
+      "turnoverYi": 6946.61,
+      "updatedAt": "2026-12-23T10:09:20+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 185,
+          "estimatedProfit": -3215314,
+          "investmentStatus": "未實現",
+          "monthValue": -2228734,
+          "cumulativePrevious": -986580,
+          "totalValue": -3215314
+        }
+      ]
+    },
+    {
+      "date": "2026-11-30",
+      "indexClose": 41119.55,
+      "indexChange": 1811.47,
+      "turnoverYi": 10444.33,
+      "updatedAt": "2026-12-23T10:11:18+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.71981,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8950314,
+          "close": 197.5,
+          "estimatedProfit": -2827814,
+          "investmentStatus": "未實現",
+          "monthValue": -1841234,
+          "cumulativePrevious": -986580,
+          "totalValue": -2827814
+        }
+      ]
+    },
+    {
       "date": "2026-12-01",
       "indexClose": 41540.04,
       "indexChange": 420.49,
