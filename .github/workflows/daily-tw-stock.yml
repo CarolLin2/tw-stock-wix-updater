@@ -2,7 +2,7 @@ name: 台股每日收盤核實與 Wix 網站自動維護
 
 on:
   schedule:
-    - cron: '45 6 * * 1-5'
+    - cron: '30 7 * * 1-5'
   workflow_dispatch:
     inputs:
       target_dates:
