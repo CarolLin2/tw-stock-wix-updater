@@ -150,9 +150,6 @@ async function checkTwseCalendar(targetDateStr) {
   };
 }
 
-/**
- * 證交所「每日市場成交資訊」(FMTQIK)：一次取得官方成交金額、加權指數收盤、漲跌點數
- */
 async function fetchTwseFmtqikByDate(dateStr) {
   const ymd = dateStr.replace(/-/g, '').slice(0, 6) + '01';
   const url = `https://www.twse.com.tw/rwd/zh/afterTrading/FMTQIK?date=${ymd}&response=json`;
@@ -170,7 +167,6 @@ async function fetchTwseFmtqikByDate(dateStr) {
       const row = data.data[i];
       const dt = String(row[0] || '').trim();
       if (rocCandidates.includes(dt)) {
-        // row: [日期, 成交股數, 成交金額, 成交筆數, 發行量加權股價指數, 漲跌點數]
         const amountRaw = parseNumber(String(row[2] || '').replace(/<[^>]+>/g, ''));
         const closeVal = parseNumber(String(row[4] || '').replace(/<[^>]+>/g, ''));
         const changeRawStr = String(row[5] || '').replace(/<[^>]+>/g, '').trim();
@@ -182,7 +178,6 @@ async function fetchTwseFmtqikByDate(dateStr) {
           changeVal = -Math.abs(changeVal);
         }
 
-        // 若同月有前一交易日，直接相減精準校正漲跌正負號
         if (i > 0 && closeVal !== null) {
           const prevClose = parseNumber(String(data.data[i - 1][4] || '').replace(/<[^>]+>/g, ''));
           if (prevClose !== null) {
@@ -230,7 +225,6 @@ async function fetchTwseIndexHistByDate(dateStr) {
 }
 
 async function fetchTwseOfficialIndexByDate(dateStr) {
-  // 1. 優先讀取證交所「每日市場成交資訊」(FMTQIK)
   const fmt = await fetchTwseFmtqikByDate(dateStr);
   let indexClose = fmt?.indexClose ?? null;
   let indexChange = fmt?.indexChange ?? null;
@@ -240,7 +234,6 @@ async function fetchTwseOfficialIndexByDate(dateStr) {
     return { indexClose, indexChange, turnoverYi };
   }
 
-  // 2. 備援讀取證交所「每日收盤行情」(MI_INDEX)
   const ymd = dateStr.replace(/-/g, '');
   for (const typeParam of ['MS', 'ALLBUT0999']) {
     if (indexClose !== null && turnoverYi !== null) break;
@@ -310,7 +303,6 @@ async function fetchTpexStockCloseByDate(ticker, dateStr) {
   const url = `https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=${encodeURIComponent(rocDate)}&id=&response=json`;
   try {
     const data = await fetchJsonWithRetry(url, 4, 20000);
-    // 確認櫃買中心回傳的日期與目標日期一致（避免盤中或尚未出表時誤用舊日）
     const respDate = String(data?.date || '').replace(/[-/]/g, '');
     if (respDate && respDate !== isoCompact && respDate !== rocDate.replace(/\//g, '')) {
       return null;
@@ -382,7 +374,6 @@ async function fetchOfficialQuotes(targetDateStr, requiredTickers) {
       ? await fetchTpexStockCloseByDate(ticker, targetDateStr)
       : await fetchTwseStockCloseByDate(ticker, targetDateStr);
 
-    // 若上市/上櫃分類未命中，自動交叉查詢另一市場作為備援
     if (price === null) {
       price = tpexTickers.has(ticker)
         ? await fetchTwseStockCloseByDate(ticker, targetDateStr)
@@ -400,43 +391,130 @@ async function fetchOfficialQuotes(targetDateStr, requiredTickers) {
 }
 
 function buildUpdatedHoldings(prevHoldings, prevDate, targetDateStr, stockPrices) {
-  const isNewMonth = prevDate && prevDate.slice(0, 7) !== targetDateStr.slice(0, 7);
+  const isNewDay = prevDate !== targetDateStr;
 
-  return prevHoldings.map((h) => {
-    const ticker = String(h.ticker || '').trim();
-    const endingShares = Number(h.endingShares ?? 0);
-    if (endingShares <= 0) return { ...h };
+  return prevHoldings
+    .filter((h) => {
+      // 前一交易日已全數出售（期末股數 <= 0）的持股，於下一交易日不再保留於未出售清單
+      if (isNewDay && Number(h.endingShares ?? 0) <= 0) return false;
+      return true;
+    })
+    .map((h) => {
+      const ticker = String(h.ticker || '').trim();
+      const endingShares = Number(h.endingShares ?? 0);
+      if (endingShares <= 0) return { ...h };
 
-    const nextClose = stockPrices[ticker];
-    const costTotal = Number(h.costTotal ?? 0);
-    const averageCost = Number((costTotal / endingShares).toFixed(5));
+      const nextClose = stockPrices[ticker];
+      const costTotal = Number(h.costTotal ?? 0);
+      const averageCost = Number((costTotal / endingShares).toFixed(5));
+      const estimatedProfit = Math.round((nextClose - averageCost) * endingShares);
 
-    const cumulativePrevious = isNewMonth
-      ? Number(h.totalValue ?? h.estimatedProfit ?? h.cumulativePrevious ?? 0)
-      : Number(h.cumulativePrevious ?? 0);
+      const isNewMonth = prevDate && prevDate.slice(0, 7) !== targetDateStr.slice(0, 7);
+      const cumulativePrevious = isNewMonth
+        ? Number(h.totalValue ?? h.estimatedProfit ?? h.cumulativePrevious ?? 0)
+        : Number(h.cumulativePrevious ?? 0);
 
-    const estimatedProfit = Math.round((nextClose - averageCost) * endingShares);
-    const monthValue =
-      h.investmentStatus === '未實現'
-        ? Math.round(estimatedProfit - cumulativePrevious)
-        : Number(h.monthValue ?? 0);
-    const totalValue = Math.round(monthValue + cumulativePrevious);
+      const monthValue = Math.round(estimatedProfit - cumulativePrevious);
+      const totalValue = Math.round(monthValue + cumulativePrevious);
+
+      return {
+        ...h,
+        openingShares: isNewDay ? endingShares : h.openingShares,
+        stockDividendShares: isNewDay ? null : h.stockDividendShares,
+        purchasedShares: isNewDay ? null : h.purchasedShares,
+        soldShares: isNewDay ? null : h.soldShares,
+        salePrice: isNewDay ? null : h.salePrice,
+        feesTax: isNewDay ? null : h.feesTax,
+        realizedProfit: isNewDay ? null : h.realizedProfit,
+        averageCost,
+        close: nextClose,
+        estimatedProfit,
+        monthValue,
+        cumulativePrevious,
+        totalValue,
+      };
+    });
+}
+
+/**
+ * 全時間軸重算「已實現」與「未實現」雙列損益結轉（支援同月逐日累加、跨月結轉、跨年已實現歸零）
+ */
+function recomputeAllSheetsLedgerSummary(sortedSheetsAsc) {
+  let prevDate = null;
+  let prevRealized = null;
+  let prevUnrealized = null;
+
+  return sortedSheetsAsc.map((s) => {
+    const holdings = s.holdings || [];
+    let daySaleProfit = 0;
+    let dayEstProfit = 0;
+
+    for (const h of holdings) {
+      daySaleProfit += Number(h.realizedProfit || 0);
+      if (Number(h.endingShares ?? 0) > 0) {
+        dayEstProfit += Number(h.estimatedProfit || 0);
+      }
+    }
+
+    let realizedPrev = 0;
+    let realizedMonth = 0;
+    let unrealizedPrev = 0;
+
+    if (!prevDate) {
+      if (s.ledgerSummary) {
+        realizedPrev = Number(s.ledgerSummary.realized?.cumulativePrevious ?? 0);
+        realizedMonth = Number(s.ledgerSummary.realized?.monthValue ?? daySaleProfit);
+        unrealizedPrev = Number(s.ledgerSummary.unrealized?.cumulativePrevious ?? 0);
+      } else {
+        const rh = holdings.find((h) => h.investmentStatus === '已實現');
+        const uh = holdings.find((h) => h.investmentStatus === '未實現');
+        realizedPrev = rh ? Number(rh.cumulativePrevious ?? 0) : 0;
+        realizedMonth = daySaleProfit || (rh ? Number(rh.monthValue ?? 0) : 0);
+        unrealizedPrev = uh ? Number(uh.cumulativePrevious ?? 0) : 0;
+      }
+    } else {
+      const isNewYear = s.date.slice(0, 4) !== prevDate.slice(0, 4);
+      const isNewMonth = s.date.slice(0, 7) !== prevDate.slice(0, 7);
+
+      if (isNewYear) {
+        realizedPrev = 0;
+        realizedMonth = daySaleProfit;
+        unrealizedPrev = prevUnrealized.totalValue;
+      } else if (isNewMonth) {
+        realizedPrev = prevRealized.totalValue;
+        realizedMonth = daySaleProfit;
+        unrealizedPrev = prevUnrealized.totalValue;
+      } else {
+        realizedPrev = prevRealized.cumulativePrevious;
+        realizedMonth = prevRealized.monthValue + daySaleProfit;
+        unrealizedPrev = prevUnrealized.cumulativePrevious;
+      }
+    }
+
+    const realizedTotal = realizedMonth + realizedPrev;
+    const unrealizedMonth = dayEstProfit - unrealizedPrev;
+    const unrealizedTotal = unrealizedMonth + unrealizedPrev;
+
+    const ledgerSummary = {
+      realized: {
+        monthValue: realizedMonth,
+        cumulativePrevious: realizedPrev,
+        totalValue: realizedTotal,
+      },
+      unrealized: {
+        monthValue: unrealizedMonth,
+        cumulativePrevious: unrealizedPrev,
+        totalValue: unrealizedTotal,
+      },
+    };
+
+    prevDate = s.date;
+    prevRealized = ledgerSummary.realized;
+    prevUnrealized = ledgerSummary.unrealized;
 
     return {
-      ...h,
-      openingShares: isNewMonth ? endingShares : h.openingShares,
-      stockDividendShares: isNewMonth ? null : h.stockDividendShares,
-      purchasedShares: isNewMonth ? null : h.purchasedShares,
-      soldShares: isNewMonth ? null : h.soldShares,
-      salePrice: isNewMonth ? null : h.salePrice,
-      feesTax: isNewMonth ? null : h.feesTax,
-      realizedProfit: isNewMonth ? null : h.realizedProfit,
-      averageCost,
-      close: nextClose,
-      estimatedProfit,
-      monthValue,
-      cumulativePrevious,
-      totalValue,
+      ...s,
+      ledgerSummary,
     };
   });
 }
@@ -492,10 +570,13 @@ async function main() {
     });
   }
 
+  // 若 targetDateStr 當天已存在手動編輯過的交易紀錄（例如當日新增買賣），優先以其為基底更新收盤價
+  const sameDayExisting = sheets.find((s) => s && s.date === targetDateStr);
   const priorSheets = sheets
     .filter((s) => s && s.date < targetDateStr)
     .sort((a, b) => a.date.localeCompare(b.date));
-  const refSnap = priorSheets.length > 0 ? priorSheets[priorSheets.length - 1] : baseData;
+  const refSnap =
+    sameDayExisting || (priorSheets.length > 0 ? priorSheets[priorSheets.length - 1] : baseData);
 
   const activeHoldings = (refSnap.holdings || baseData.holdings || []).filter(
     (h) => Number(h.endingShares ?? 0) > 0
@@ -563,6 +644,8 @@ async function main() {
   }
 
   sheets.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  sheets = recomputeAllSheetsLedgerSummary(sheets);
+
   const latestSnap = sheets[sheets.length - 1];
 
   const nextData = {
@@ -573,6 +656,7 @@ async function main() {
     turnoverYi: latestSnap.turnoverYi,
     updatedAt: latestSnap.updatedAt || updatedAt,
     holdings: latestSnap.holdings,
+    ledgerSummary: latestSnap.ledgerSummary,
     sheets,
   };
 
@@ -593,10 +677,11 @@ async function main() {
       turnoverYi: scraped.turnoverYi,
       stocks: scraped.stocks,
     },
+    ledgerSummary: daySnapshot.ledgerSummary,
   });
 
   console.log(
-    `[OK] ${targetDateStr} (證交所/櫃買中心官方資料) 完成：加權=${scraped.indexClose} (${scraped.indexChange}), 成交值=${scraped.turnoverYi}億, 股價=${JSON.stringify(scraped.stocks)}`
+    `[OK] ${targetDateStr} 完成：加權=${scraped.indexClose} (${scraped.indexChange}), 成交值=${scraped.turnoverYi}億, 股價=${JSON.stringify(scraped.stocks)}`
   );
 }
 
