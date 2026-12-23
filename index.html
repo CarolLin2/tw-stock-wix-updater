@@ -90,7 +90,6 @@
       background: #fff;
       line-height: 1.45;
     }
-    /* 外框與區塊粗黑線，還原原本帳本視覺 */
     thead tr:first-child th { border-top: 2px solid #000; }
     tbody tr td:first-child, thead th:first-child { border-left: 2px solid #000; }
     tbody tr td:last-child, thead tr:first-child th:last-child { border-right: 2px solid #000; }
@@ -112,10 +111,8 @@
     .neg { color: #c92a2a; }
     .pos { color: #111; }
     .change-up { color: #c92a2a; }
-    .change-down { color: #2b8a3e; }
     .sub-note { color: #c92a2a; font-size: 12px; display: block; }
 
-    /* 下方日期分頁籤 */
     .tabs-bar {
       margin-top: 14px;
       background: #f3f3f3;
@@ -238,7 +235,6 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const raw = await res.json();
 
-        // 整理所有歷史工作表並依日期排序
         const sheetMap = new Map();
         if (Array.isArray(raw.sheets)) {
           for (const s of raw.sheets) {
@@ -258,7 +254,6 @@
 
         const allSheets = Array.from(sheetMap.values()).sort((a, b) => a.date.localeCompare(b.date));
 
-        // 自動校正指數漲跌正負號（若與前一日收盤差額方向相反則補上正負號）
         for (let i = 1; i < allSheets.length; i++) {
           const prev = allSheets[i - 1];
           const curr = allSheets[i];
@@ -277,7 +272,7 @@
         function render() {
           const monthSheets = allSheets
             .filter(s => s.date.startsWith(currentMonth))
-            .sort((a, b) => b.date.localeCompare(a.date)); // 分頁由新到舊排列，與原本 1207, 1204... 一致
+            .sort((a, b) => b.date.localeCompare(a.date));
 
           let activeSheet = monthSheets.find(s => s.date === currentDate) || monthSheets[0];
           if (!activeSheet) return;
@@ -412,9 +407,10 @@
             <div class="tabs-bar" id="tabsBar">${tabsHtml}</div>
 
             <div class="footer-note">
-              <span>市場行情來源：Yahoo 股市 / 證交所｜收盤後自動更新</span>
-              <span>成交值依加權指數頁面「金額(億)」欄位</span>
-              <a href="https://tw.stock.yahoo.com/t/idx.php" target="_blank" rel="noopener">查看 Yahoo 加權指數</a>
+              <span>市場行情來源：臺灣證券交易所（TWSE）／櫃買中心（TPEx）｜收盤後自動更新</span>
+              <span>成交值依證交所「每日市場成交資訊」官方統計</span>
+              <a href="https://www.twse.com.tw/zh/trading/historical/fmtqik.html" target="_blank" rel="noopener">查看證交所每日市場成交資訊</a>
+              <a href="https://www.tpex.org.tw/zh-tw/mainboard/trading/info/pricing.html" target="_blank" rel="noopener">查看櫃買中心收盤行情</a>
             </div>
           `;
 
