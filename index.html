@@ -4,8 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>台畜敦南公司｜股票買賣記錄</title>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"
-          onerror="var s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';document.head.appendChild(s);"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -81,13 +80,17 @@
       color: #fff;
       border: 1px solid #09634a;
       border-radius: 4px;
-      padding: 5px 12px;
+      padding: 5px 14px;
       font-size: 13px;
       font-family: inherit;
       cursor: pointer;
     }
     .excel-btn:hover {
       background: #09634a;
+    }
+    .excel-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
     }
     .table-wrap {
       width: 100%;
@@ -97,7 +100,7 @@
       width: 100%;
       border-collapse: collapse;
       font-size: 13px;
-      min-width: 1200px;
+      min-width: 1220px;
     }
     th, td {
       border: 1px solid #666;
@@ -188,6 +191,7 @@
 
   <script>
     const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+    const NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 
     function toRocParts(dateStr) {
       const [y, m, d] = dateStr.split('-').map(Number);
@@ -249,206 +253,374 @@
       return 'pos';
     }
 
-    function buildExcelSheetForDay(sheet) {
-      const p = toRocParts(sheet.date);
-      const changeNum = Number(sheet.indexChange || 0);
-      const changeSign = changeNum > 0 ? '+' : '';
-      const changeText = `${changeSign}${fmtDec(changeNum, 2)}`;
+    function setXmlCell(doc, rowEl, colLetter, rowNum, styleIdx, opts = {}) {
+      const ref = `${colLetter}${rowNum}`;
+      let c = Array.from(rowEl.getElementsByTagNameNS(NS_MAIN, 'c')).find(el => el.getAttribute('r') === ref);
+      if (!c) {
+        c = doc.createElementNS(NS_MAIN, 'c');
+        c.setAttribute('r', ref);
+        rowEl.appendChild(c);
+      }
+      while (c.firstChild) c.removeChild(c.firstChild);
+      c.removeAttribute('t');
+      if (styleIdx !== null && styleIdx !== undefined && styleIdx !== '') {
+        c.setAttribute('s', String(styleIdx));
+      }
 
-      const thinBorder = {
-        top: { style: 'thin', color: { rgb: '444444' } },
-        bottom: { style: 'thin', color: { rgb: '444444' } },
-        left: { style: 'thin', color: { rgb: '444444' } },
-        right: { style: 'thin', color: { rgb: '444444' } }
-      };
-
-      const headerStyle = {
-        font: { name: 'Microsoft JhengHei', sz: 10, bold: true },
-        alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
-        border: thinBorder
-      };
-
-      const makeNumCell = (val, numFmt, showZero = false, redIfNeg = false) => {
-        if (val === null || val === undefined || val === '') {
-          return { v: '', t: 's', s: { font: { name: 'Microsoft JhengHei', sz: 10 }, border: thinBorder } };
+      if (opts.formula) {
+        const f = doc.createElementNS(NS_MAIN, 'f');
+        f.textContent = opts.formula;
+        c.appendChild(f);
+        if (opts.value !== null && opts.value !== undefined && opts.value !== '') {
+          const v = doc.createElementNS(NS_MAIN, 'v');
+          v.textContent = String(opts.value);
+          c.appendChild(v);
         }
-        const n = Number(val);
-        if (Number.isNaN(n) || (n === 0 && !showZero)) {
-          return { v: '', t: 's', s: { font: { name: 'Microsoft JhengHei', sz: 10 }, border: thinBorder } };
+      } else if (opts.text !== undefined && opts.text !== null) {
+        c.setAttribute('t', 'inlineStr');
+        const isEl = doc.createElementNS(NS_MAIN, 'is');
+        const tEl = doc.createElementNS(NS_MAIN, 't');
+        if (/^\s|\s$/.test(String(opts.text))) {
+          tEl.setAttribute('xml:space', 'preserve');
         }
-        const isNeg = redIfNeg && n < 0;
-        return {
-          v: n,
-          t: 'n',
-          z: numFmt,
-          s: {
-            numFmt,
-            font: { name: 'Microsoft JhengHei', sz: 10, color: { rgb: isNeg ? 'C92A2A' : '111111' } },
-            alignment: { horizontal: 'right', vertical: 'center' },
-            border: thinBorder
-          }
-        };
-      };
+        tEl.textContent = String(opts.text);
+        isEl.appendChild(tEl);
+        c.appendChild(isEl);
+      } else if (opts.number !== undefined && opts.number !== null && opts.number !== '' && !Number.isNaN(Number(opts.number))) {
+        const v = doc.createElementNS(NS_MAIN, 'v');
+        v.textContent = String(Number(opts.number));
+        c.appendChild(v);
+      }
+    }
 
-      const makeTextCell = (text, align = 'left', bold = false) => ({
-        v: text || '',
-        t: 's',
-        s: {
-          font: { name: 'Microsoft JhengHei', sz: 10, bold },
-          alignment: { horizontal: align, vertical: 'center' },
-          border: thinBorder
-        }
-      });
+    function populateSheetXmlFromTemplate(baseSheetXml, daySheet, allSheets, isFirstTab) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(baseSheetXml, 'application/xml');
+      const sheetData = doc.getElementsByTagNameNS(NS_MAIN, 'sheetData')[0];
+      const rows = Array.from(sheetData.getElementsByTagNameNS(NS_MAIN, 'row'));
+      const getRow = (rNum) => rows.find(r => Number(r.getAttribute('r')) === rNum);
 
-      const emptyHeaderRow = () => Array.from({ length: 17 }, () => ({ v: '', t: 's', s: headerStyle }));
+      // 非第一個分頁取消 tabSelected，避免打開 Excel 時全選所有工作表
+      const sheetViews = doc.getElementsByTagNameNS(NS_MAIN, 'sheetView');
+      if (sheetViews.length > 0) {
+        if (isFirstTab) sheetViews[0].setAttribute('tabSelected', '1');
+        else sheetViews[0].removeAttribute('tabSelected');
+      }
 
-      const row0 = Array.from({ length: 17 }, () => ({ v: '', t: 's' }));
-      row0[0] = {
-        v: `台畜敦南公司 - 股票買賣記錄 - ${p.rocYear}年 ${p.month}月`,
-        t: 's',
-        s: { font: { name: 'Microsoft JhengHei', sz: 15, bold: true } }
-      };
+      const p = toRocParts(daySheet.date);
+      const r1 = getRow(1);
+      const r2 = getRow(2);
 
-      const row1 = Array.from({ length: 17 }, () => ({ v: '', t: 's' }));
-      row1[0] = {
-        v: `日期: ${p.rocYear}年 ${p.mm}月${p.dd}日 ( ${p.weekday} )`,
-        t: 's',
-        s: { font: { name: 'Microsoft JhengHei', sz: 11, bold: true } }
-      };
-      row1[4] = {
-        v: `本日加權指數 → ${fmtDec(sheet.indexClose, 2)}  (${changeText})`,
-        t: 's',
-        s: {
-          font: {
-            name: 'Microsoft JhengHei',
-            sz: 11,
-            bold: true,
-            color: { rgb: changeNum < 0 ? 'C92A2A' : '111111' }
-          }
-        }
-      };
-      row1[10] = {
-        v: `本日成交值(億元) → ${fmtDec(sheet.turnoverYi, 2)}`,
-        t: 's',
-        s: { font: { name: 'Microsoft JhengHei', sz: 11, bold: true } }
-      };
+      // 更新標題與當日大盤行情（完全保留母版儲存格 style index）
+      setXmlCell(doc, r1, 'A', 1, '1', { text: `台畜敦南公司 - 股票買賣記錄 - ${p.rocYear}年 ${p.month}月` });
+      setXmlCell(doc, r2, 'A', 2, '52', { text: `日期: ${p.rocYear}年 ${p.mm}月${p.dd}日 ( ${p.weekday} )` });
+      setXmlCell(doc, r2, 'E', 2, '57', { number: daySheet.indexClose });
+      setXmlCell(doc, r2, 'F', 2, '76', { number: daySheet.indexChange });
+      setXmlCell(doc, r2, 'L', 2, '57', { number: daySheet.turnoverYi });
 
-      const row2 = [];
-      const row3 = Array.from({ length: 17 }, () => ({ v: '', t: 's' }));
-      row3[0] = {
-        v: 'A:以交易目的之金融商品(平時損益準備入損益表)',
-        t: 's',
-        s: { font: { name: 'Microsoft JhengHei', sz: 11, bold: true } }
-      };
+      const holdings = daySheet.holdings || [];
+      const count = Math.max(1, holdings.length);
+      const extraRows = count - 1; // 母版預設第 7 列為持股，第 8 列為合計
 
-      const row4 = emptyHeaderRow();
-      row4[0] = { v: '股票名稱', t: 's', s: headerStyle };
-      row4[1] = { v: '每股成本\n(考慮股票股利)', t: 's', s: headerStyle };
-      row4[2] = { v: '本日股數異動', t: 's', s: headerStyle };
-      row4[7] = { v: '本日出售(損)益計算', t: 's', s: headerStyle };
-      row4[10] = { v: '未實現(出售)股票訊息', t: 's', s: headerStyle };
-      row4[13] = { v: '投資損益', t: 's', s: headerStyle };
-      row4[14] = { v: '本月', t: 's', s: headerStyle };
-      row4[15] = { v: '累計至\n上期', t: 's', s: headerStyle };
-      row4[16] = { v: '合計', t: 's', s: headerStyle };
-
-      const row5 = emptyHeaderRow();
-      row5[2] = { v: '期初', t: 's', s: headerStyle };
-      row5[3] = { v: '+ 股票股利', t: 's', s: headerStyle };
-      row5[4] = { v: '+ 購買', t: 's', s: headerStyle };
-      row5[5] = { v: '- 出售', t: 's', s: headerStyle };
-      row5[6] = { v: '= 期末', t: 's', s: headerStyle };
-      row5[7] = { v: '售價\n(每股)', t: 's', s: headerStyle };
-      row5[8] = { v: '手續費+\n證交稅', t: 's', s: headerStyle };
-      row5[9] = { v: '本日出售\n(損)益', t: 's', s: headerStyle };
-      row5[10] = { v: '(未出售股票)\n成本合計', t: 's', s: headerStyle };
-      row5[11] = { v: '本日收盤價', t: 's', s: headerStyle };
-      row5[12] = { v: '預估損益', t: 's', s: headerStyle };
-
-      const aoa = [row0, row1, row2, row3, row4, row5];
-
-      const holdings = sheet.holdings || [];
-      let sumRealized = 0;
-      let sumCostTotal = 0;
-      let sumEstProfit = 0;
+      // 找出已實現與未實現的累計值（若當月只有未實現持股，從歷史快照找最近一筆已實現累計至上期，如 6001087.666666666）
+      let realizedMonth = 0;
+      let realizedPrev = null;
+      let unrealizedPrev = 0;
 
       holdings.forEach(h => {
-        sumRealized += Number(h.realizedProfit || 0);
-        sumCostTotal += Number(h.costTotal || 0);
-        sumEstProfit += Number(h.estimatedProfit || 0);
-
-        const perShareSale = (h.salePrice && h.soldShares)
-          ? Number((h.salePrice / h.soldShares).toFixed(2))
-          : null;
-
-        aoa.push([
-          makeTextCell(`${h.name}(${h.ticker})`, 'left'),
-          makeNumCell(h.averageCost, '0.#####', true, false),
-          makeNumCell(h.openingShares, '#,##0', true, false),
-          makeNumCell(h.stockDividendShares, '#,##0', false, false),
-          makeNumCell(h.purchasedShares, '#,##0', false, false),
-          makeNumCell(h.soldShares, '#,##0', false, false),
-          makeNumCell(h.endingShares, '#,##0', true, false),
-          makeNumCell(perShareSale, '#,##0.00', false, false),
-          makeNumCell(h.feesTax, '#,##0', false, false),
-          makeNumCell(h.realizedProfit, '#,##0', h.realizedProfit !== null && h.realizedProfit !== undefined, true),
-          makeNumCell(h.costTotal, '#,##0', true, false),
-          makeNumCell(h.close, '#,##0.00', true, false),
-          makeNumCell(h.estimatedProfit, '#,##0', true, true),
-          makeTextCell(h.investmentStatus || '', 'center'),
-          makeNumCell(h.monthValue, '#,##0', true, true),
-          makeNumCell(h.cumulativePrevious, '#,##0', true, true),
-          makeNumCell(h.totalValue, '#,##0', true, true)
-        ]);
+        if (h.investmentStatus === '已實現') {
+          realizedMonth += Number(h.monthValue ?? h.realizedProfit ?? 0);
+          realizedPrev = (realizedPrev ?? 0) + Number(h.cumulativePrevious ?? 0);
+        } else {
+          unrealizedPrev += Number(h.cumulativePrevious ?? 0);
+        }
       });
 
-      aoa.push([
-        makeTextCell('合計', 'left', true),
-        makeTextCell('', 'right'),
-        makeTextCell('', 'right'),
-        makeTextCell('', 'right'),
-        makeTextCell('', 'right'),
-        makeTextCell('', 'right'),
-        makeTextCell('', 'right'),
-        makeTextCell('', 'right'),
-        makeTextCell('', 'right'),
-        makeNumCell(Math.round(sumRealized), '#,##0', true, true),
-        makeNumCell(Math.round(sumCostTotal), '#,##0', true, false),
-        makeTextCell('', 'right'),
-        makeNumCell(Math.round(sumEstProfit), '#,##0', true, true),
-        { v: '', t: 's' },
-        { v: '', t: 's' },
-        { v: '', t: 's' },
-        { v: '', t: 's' }
-      ]);
+      if (realizedPrev === null) {
+        const prior = allSheets.filter(s => s.date <= daySheet.date).sort((a, b) => b.date.localeCompare(a.date));
+        for (const s of prior) {
+          const rh = (s.holdings || []).find(h => h.investmentStatus === '已實現');
+          if (rh) {
+            // 若為賣出當月之後的月份，累計至上期即為該筆已實現最終 totalValue
+            const sameMonth = s.date.slice(0, 7) === daySheet.date.slice(0, 7);
+            realizedPrev = sameMonth ? Number(rh.cumulativePrevious ?? 0) : Number(rh.totalValue ?? rh.cumulativePrevious ?? 0);
+            if (sameMonth) realizedMonth = Number(rh.monthValue ?? rh.realizedProfit ?? 0);
+            break;
+          }
+        }
+        if (realizedPrev === null) realizedPrev = 0;
+      }
 
-      const ws = XLSX.utils.aoa_to_sheet(aoa);
-      ws['!merges'] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: 16 } },
-        { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } },
-        { s: { r: 1, c: 4 }, e: { r: 1, c: 9 } },
-        { s: { r: 1, c: 10 }, e: { r: 1, c: 16 } },
-        { s: { r: 3, c: 0 }, e: { r: 3, c: 16 } },
-        { s: { r: 4, c: 0 }, e: { r: 5, c: 0 } },
-        { s: { r: 4, c: 1 }, e: { r: 5, c: 1 } },
-        { s: { r: 4, c: 2 }, e: { r: 4, c: 6 } },
-        { s: { r: 4, c: 7 }, e: { r: 4, c: 9 } },
-        { s: { r: 4, c: 10 }, e: { r: 4, c: 12 } },
-        { s: { r: 4, c: 13 }, e: { r: 5, c: 13 } },
-        { s: { r: 4, c: 14 }, e: { r: 5, c: 14 } },
-        { s: { r: 4, c: 15 }, e: { r: 5, c: 15 } },
-        { s: { r: 4, c: 16 }, e: { r: 5, c: 16 } }
-      ];
-      ws['!cols'] = [
-        { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 11 }, { wch: 10 },
-        { wch: 10 }, { wch: 10 }, { wch: 11 }, { wch: 12 }, { wch: 13 },
-        { wch: 15 }, { wch: 12 }, { wch: 14 }, { wch: 10 }, { wch: 14 },
-        { wch: 14 }, { wch: 14 }
-      ];
-      ws['!rows'] = [
-        { hpt: 24 }, { hpt: 20 }, { hpt: 10 }, { hpt: 20 }, { hpt: 22 }, { hpt: 30 }
-      ];
-      return ws;
+      const templateStockRow = getRow(7);
+      const templateTotalRow = getRow(8);
+
+      // 若當日持股超過 1 檔（例如 10月、11月初有特力屋+順達 2 檔），將第 8 列以後往下平移並複製第 7 列樣式
+      if (extraRows > 0) {
+        rows.forEach(r => {
+          const oldR = Number(r.getAttribute('r'));
+          if (oldR >= 8) {
+            const newR = oldR + extraRows;
+            r.setAttribute('r', String(newR));
+            Array.from(r.getElementsByTagNameNS(NS_MAIN, 'c')).forEach(c => {
+              const oldRef = c.getAttribute('r') || '';
+              const colPart = oldRef.replace(/\d+$/, '');
+              c.setAttribute('r', `${colPart}${newR}`);
+            });
+          }
+        });
+
+        // 同步平移底部備註合併儲存格 J13:N14
+        const merges = Array.from(doc.getElementsByTagNameNS(NS_MAIN, 'mergeCell'));
+        merges.forEach(m => {
+          if (m.getAttribute('ref') === 'J13:N14') {
+            m.setAttribute('ref', `J${13 + extraRows}:N${14 + extraRows}`);
+          }
+        });
+
+        for (let idx = 1; idx < count; idx++) {
+          const cloned = templateStockRow.cloneNode(true);
+          const rNum = 7 + idx;
+          cloned.setAttribute('r', String(rNum));
+          cloned.removeAttribute('thickTop');
+          Array.from(cloned.getElementsByTagNameNS(NS_MAIN, 'c')).forEach(c => {
+            const colPart = (c.getAttribute('r') || '').replace(/\d+$/, '');
+            c.setAttribute('r', `${colPart}${rNum}`);
+          });
+          sheetData.insertBefore(cloned, templateTotalRow);
+        }
+      }
+
+      // 逐列填入每一檔持股明細與原生 Excel 公式
+      const updatedRows = Array.from(sheetData.getElementsByTagNameNS(NS_MAIN, 'row'));
+      const findUpdatedRow = (rNum) => updatedRows.find(r => Number(r.getAttribute('r')) === rNum);
+
+      for (let i = 0; i < count; i++) {
+        const rNum = 7 + i;
+        const rowEl = findUpdatedRow(rNum);
+        const h = holdings[i];
+
+        if (!h) continue;
+        const openS = Number(h.openingShares ?? 0);
+        const divS = h.stockDividendShares;
+        const buyS = h.purchasedShares;
+        const sellS = h.soldShares;
+        const endS = Number(h.endingShares ?? 0);
+        const costTot = Number(h.costTotal ?? 0);
+        const avgCost = endS > 0 ? Number((costTot / endS).toFixed(5)) : Number(h.averageCost ?? 0);
+        const closeP = Number(h.close ?? 0);
+        const estProf = endS > 0 ? Math.round((closeP - avgCost) * endS) : 0;
+        const perShareSale = (h.salePrice && h.soldShares) ? Number((h.salePrice / h.soldShares).toFixed(2)) : null;
+
+        setXmlCell(doc, rowEl, 'A', rNum, '72', { text: `${h.name}(${h.ticker})` });
+        if (endS > 0) {
+          setXmlCell(doc, rowEl, 'B', rNum, '73', { formula: `ROUND(L${rNum}/G${rNum},5)`, value: avgCost });
+        } else {
+          setXmlCell(doc, rowEl, 'B', rNum, '73', { number: avgCost });
+        }
+        setXmlCell(doc, rowEl, 'C', rNum, '35', { number: openS });
+        setXmlCell(doc, rowEl, 'D', rNum, '37', { number: divS || null });
+        setXmlCell(doc, rowEl, 'E', rNum, '37', { number: buyS || null });
+        setXmlCell(doc, rowEl, 'F', rNum, '37', { number: sellS || null });
+        setXmlCell(doc, rowEl, 'G', rNum, '35', { formula: `C${rNum}+D${rNum}+E${rNum}-F${rNum}`, value: endS });
+        setXmlCell(doc, rowEl, 'H', rNum, '69', { number: perShareSale });
+        setXmlCell(doc, rowEl, 'I', rNum, '37', { number: h.feesTax || null });
+        setXmlCell(doc, rowEl, 'J', rNum, '84', { number: h.realizedProfit !== null && h.realizedProfit !== undefined ? h.realizedProfit : null });
+        setXmlCell(doc, rowEl, 'L', rNum, '58', { number: costTot });
+        setXmlCell(doc, rowEl, 'M', rNum, '64', { number: closeP });
+        if (endS > 0) {
+          setXmlCell(doc, rowEl, 'N', rNum, '78', { formula: `ROUND((M${rNum}-B${rNum})*G${rNum},0)`, value: estProf });
+        } else {
+          setXmlCell(doc, rowEl, 'N', rNum, '78', { number: 0 });
+        }
+
+        // 右側 P~S 欄：第 7 列固定放「已實現」，中間多出的持股列留空框線
+        if (i === 0) {
+          setXmlCell(doc, rowEl, 'P', rNum, '41', { text: '已實現' });
+          setXmlCell(doc, rowEl, 'Q', rNum, '42', { number: Math.round(realizedMonth) });
+          setXmlCell(doc, rowEl, 'R', rNum, '83', { number: realizedPrev });
+          setXmlCell(doc, rowEl, 'S', rNum, '82', { formula: `Q${rNum}+R${rNum}`, value: realizedMonth + realizedPrev });
+        } else {
+          setXmlCell(doc, rowEl, 'P', rNum, '41', {});
+          setXmlCell(doc, rowEl, 'Q', rNum, '42', {});
+          setXmlCell(doc, rowEl, 'R', rNum, '83', {});
+          setXmlCell(doc, rowEl, 'S', rNum, '82', {});
+        }
+      }
+
+      // 更新合計列（第 8 + extraRows 列）與右側「未實現」損益列
+      const totR = 8 + extraRows;
+      const lastStockR = 7 + extraRows;
+      const totRowEl = findUpdatedRow(totR);
+
+      let sumJ = 0, sumL = 0, sumN = 0;
+      holdings.forEach(h => {
+        sumJ += Number(h.realizedProfit || 0);
+        sumL += Number(h.costTotal || 0);
+        const endS = Number(h.endingShares || 0);
+        if (endS > 0) sumN += Number(h.estimatedProfit || 0);
+      });
+
+      setXmlCell(doc, totRowEl, 'A', totR, '50', { text: '合計' });
+      setXmlCell(doc, totRowEl, 'J', totR, '77', { formula: `SUM(J7:J${lastStockR})`, value: Math.round(sumJ) });
+      setXmlCell(doc, totRowEl, 'L', totR, '85', { formula: `SUM(L7:L${lastStockR})`, value: Math.round(sumL) });
+      setXmlCell(doc, totRowEl, 'M', totR, '65', {});
+      setXmlCell(doc, totRowEl, 'N', totR, '79', { formula: `SUM(N7:N${lastStockR})`, value: Math.round(sumN) });
+
+      const unMonth = Math.round(sumN - unrealizedPrev);
+      setXmlCell(doc, totRowEl, 'P', totR, '43', { text: '未實現' });
+      setXmlCell(doc, totRowEl, 'Q', totR, '80', { formula: `N${totR}-R${totR}`, value: unMonth });
+      setXmlCell(doc, totRowEl, 'R', totR, '80', { number: Math.round(unrealizedPrev) });
+      setXmlCell(doc, totRowEl, 'S', totR, '81', { formula: `SUM(Q${totR}:R${totR})`, value: unMonth + Math.round(unrealizedPrev) });
+
+      return new XMLSerializer().serializeToString(doc);
+    }
+
+    async function exportExactTemplateExcel(currentMonth, allSheets, btnEl) {
+      if (typeof JSZip === 'undefined') {
+        alert('Excel 打包元件載入中，請稍候 2 秒再試一次。');
+        return;
+      }
+      const monthSheets = allSheets
+        .filter(s => s.date.startsWith(currentMonth))
+        .sort((a, b) => b.date.localeCompare(a.date)); // 分頁由新到舊：1222, 1221... 1201
+
+      if (monthSheets.length === 0) {
+        alert('本月尚無資料可匯出。');
+        return;
+      }
+
+      const origText = btnEl.textContent;
+      btnEl.disabled = true;
+      btnEl.textContent = '正在套用範本產生 Excel...';
+
+      try {
+        const tplRes = await fetch(`./template.xlsx?t=${Date.now()}`, { cache: 'no-store' });
+        if (!tplRes.ok) {
+          alert('找不到 template.xlsx 母版檔案！請先將「台畜敦南股票明細表-11512.xlsx」改名為 template.xlsx 並上傳到 GitHub 專案根目錄。');
+          return;
+        }
+        const tplBuf = await tplRes.arrayBuffer();
+        const zip = await JSZip.loadAsync(tplBuf);
+
+        const baseSheetXml = await zip.file('xl/worksheets/sheet1.xml').async('string');
+        const hasPrinter1 = Boolean(zip.file('xl/printerSettings/printerSettings1.bin'));
+        const printer1Bytes = hasPrinter1 ? await zip.file('xl/printerSettings/printerSettings1.bin').async('uint8array') : null;
+
+        // 清除母版內原有的所有舊分頁、舊關聯與 calcChain
+        Object.keys(zip.files).forEach(fn => {
+          if (fn.startsWith('xl/worksheets/sheet') && fn.endsWith('.xml')) zip.remove(fn);
+          if (fn.startsWith('xl/worksheets/_rels/sheet')) zip.remove(fn);
+          if (fn.startsWith('xl/printerSettings/printerSettings')) zip.remove(fn);
+          if (fn === 'xl/calcChain.xml') zip.remove(fn);
+        });
+
+        // 依當月每一天產生工作表 XML
+        const tabNames = [];
+        for (let i = 0; i < monthSheets.length; i++) {
+          const s = monthSheets[i];
+          const sp = toRocParts(s.date);
+          const tabName = `${sp.mm}${sp.dd}`;
+          tabNames.push(tabName);
+          const idx = i + 1;
+
+          const newXml = populateSheetXmlFromTemplate(baseSheetXml, s, allSheets, i === 0);
+          zip.file(`xl/worksheets/sheet${idx}.xml`, newXml);
+
+          if (printer1Bytes) {
+            zip.file(`xl/printerSettings/printerSettings${idx}.bin`, printer1Bytes);
+            const relXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/printerSettings" Target="../printerSettings/printerSettings${idx}.bin"/></Relationships>`;
+            zip.file(`xl/worksheets/_rels/sheet${idx}.xml.rels`, relXml);
+          }
+        }
+
+        // 更新 xl/_rels/workbook.xml.rels
+        let wbRels = await zip.file('xl/_rels/workbook.xml.rels').async('string');
+        const relParser = new DOMParser();
+        const relDoc = relParser.parseFromString(wbRels, 'application/xml');
+        const relRoot = relDoc.documentElement;
+        const relNs = 'http://schemas.openxmlformats.org/package/2006/relationships';
+        const nonSheetRels = [];
+        Array.from(relRoot.childNodes).forEach(node => {
+          if (node.nodeType === 1) {
+            const tgt = node.getAttribute('Target') || '';
+            if (tgt.startsWith('worksheets/sheet') || tgt === 'calcChain.xml') {
+              relRoot.removeChild(node);
+            } else {
+              nonSheetRels.push(node);
+            }
+          }
+        });
+
+        tabNames.forEach((_, i) => {
+          const rEl = relDoc.createElementNS(relNs, 'Relationship');
+          rEl.setAttribute('Id', `rId${i + 1}`);
+          rEl.setAttribute('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet');
+          rEl.setAttribute('Target', `worksheets/sheet${i + 1}.xml`);
+          relRoot.appendChild(rEl);
+        });
+        nonSheetRels.forEach((node, idx) => {
+          node.setAttribute('Id', `rId${tabNames.length + idx + 1}`);
+        });
+        zip.file('xl/_rels/workbook.xml.rels', new XMLSerializer().serializeToString(relDoc));
+
+        // 更新 xl/workbook.xml 的 <sheets> 與列印範圍 <definedNames>，並讓開啟時重算公式快取
+        let wbXml = await zip.file('xl/workbook.xml').async('string');
+        const sheetsTag = `<sheets>${tabNames.map((name, i) => `<sheet name="${name}" sheetId="${2900 - i}" r:id="rId${i + 1}"/>`).join('')}</sheets>`;
+        wbXml = wbXml.replace(/<sheets>[\s\S]*?<\/sheets>/, sheetsTag);
+
+        const defNamesTag = `<definedNames>${tabNames.map((name, i) => `<definedName name="_xlnm.Print_Area" localSheetId="${i}">'${name}'!$A$1:$S$24</definedName>`).join('')}</definedNames>`;
+        if (/<definedNames>[\s\S]*?<\/definedNames>/.test(wbXml)) {
+          wbXml = wbXml.replace(/<definedNames>[\s\S]*?<\/definedNames>/, defNamesTag);
+        }
+        wbXml = wbXml.replace(/<calcPr[^>]*\/>/, '<calcPr calcId="191029" fullCalcOnLoad="1"/>');
+        zip.file('xl/workbook.xml', wbXml);
+
+        // 更新 [Content_Types].xml
+        let ctXml = await zip.file('[Content_Types].xml').async('string');
+        const ctDoc = new DOMParser().parseFromString(ctXml, 'application/xml');
+        const ctRoot = ctDoc.documentElement;
+        const ctNs = 'http://schemas.openxmlformats.org/package/2006/content-types';
+        Array.from(ctRoot.childNodes).forEach(node => {
+          if (node.nodeType === 1) {
+            const pn = node.getAttribute('PartName') || '';
+            if (pn.startsWith('/xl/worksheets/sheet') || pn === '/xl/calcChain.xml') {
+              ctRoot.removeChild(node);
+            }
+          }
+        });
+        tabNames.forEach((_, i) => {
+          const ov = ctDoc.createElementNS(ctNs, 'Override');
+          ov.setAttribute('PartName', `/xl/worksheets/sheet${i + 1}.xml`);
+          ov.setAttribute('ContentType', 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml');
+          ctRoot.appendChild(ov);
+        });
+        zip.file('[Content_Types].xml', new XMLSerializer().serializeToString(ctDoc));
+
+        const outBlob = await zip.generateAsync({
+          type: 'blob',
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        });
+
+        const [yy, mm] = currentMonth.split('-').map(Number);
+        const rocY = yy - 1911;
+        const mmPad = String(mm).padStart(2, '0');
+        const fileName = `台畜敦南股票明細表-${rocY}${mmPad}.xlsx`;
+
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(outBlob);
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          URL.revokeObjectURL(a.href);
+          a.remove();
+        }, 1500);
+      } catch (err) {
+        alert(`產生 Excel 發生錯誤：${err.message}`);
+      } finally {
+        btnEl.disabled = false;
+        btnEl.textContent = origText;
+      }
     }
 
     async function loadData() {
@@ -491,34 +663,6 @@
         const months = Array.from(new Set(allSheets.map(s => s.date.slice(0, 7)))).sort().reverse();
         let currentDate = raw.date || allSheets[allSheets.length - 1]?.date;
         let currentMonth = currentDate.slice(0, 7);
-
-        function exportCurrentMonthExcel() {
-          if (typeof XLSX === 'undefined') {
-            alert('Excel 匯出元件載入中，請稍候 2 秒再點一次。');
-            return;
-          }
-          const monthSheets = allSheets
-            .filter(s => s.date.startsWith(currentMonth))
-            .sort((a, b) => b.date.localeCompare(a.date));
-
-          if (monthSheets.length === 0) {
-            alert('本月尚無資料可匯出。');
-            return;
-          }
-
-          const wb = XLSX.utils.book_new();
-          monthSheets.forEach(s => {
-            const sp = toRocParts(s.date);
-            const tabName = `${sp.mm}${sp.dd}`;
-            const ws = buildExcelSheetForDay(s);
-            XLSX.utils.book_append_sheet(wb, ws, tabName);
-          });
-
-          const [yy, mm] = currentMonth.split('-').map(Number);
-          const rocY = yy - 1911;
-          const fileName = `台畜敦南股票買賣記錄-${rocY}年${mm}月.xlsx`;
-          XLSX.writeFile(wb, fileName);
-        }
 
         function render() {
           const monthSheets = allSheets
@@ -579,6 +723,7 @@
           }).join('');
 
           const [curY, curM] = currentMonth.split('-').map(Number);
+          const curMPad = String(curM).padStart(2, '0');
 
           const tabsHtml = monthSheets.map(s => {
             const sp = toRocParts(s.date);
@@ -606,7 +751,7 @@
                 <div class="month-picker">
                   切換月份：<select id="monthSelect">${monthOptions}</select>
                 </div>
-                <button type="button" class="excel-btn" id="downloadExcelBtn">下載 ${curY - 1911}年${curM}月 Excel</button>
+                <button type="button" class="excel-btn" id="downloadExcelBtn">下載 ${curY - 1911}${curMPad} Excel 明細表</button>
               </div>
             </div>
 
@@ -679,7 +824,9 @@
             render();
           });
 
-          document.getElementById('downloadExcelBtn').addEventListener('click', exportCurrentMonthExcel);
+          document.getElementById('downloadExcelBtn').addEventListener('click', (e) => {
+            exportExactTemplateExcel(currentMonth, allSheets, e.currentTarget);
+          });
 
           document.querySelectorAll('.tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
