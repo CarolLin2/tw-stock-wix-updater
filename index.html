@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>台畜敦南公司｜股票買賣記錄</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"
+          onerror="var s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';document.head.appendChild(s);"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -14,7 +16,7 @@
       padding: 24px 28px 48px;
     }
     .container {
-      max-width: 1520px;
+      max-width: 1540px;
       margin: 0 auto;
     }
     h1 {
@@ -57,16 +59,35 @@
       font-size: 18px;
       font-weight: 500;
     }
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
     .month-picker {
       font-size: 13px;
       color: #444;
     }
     .month-picker select {
       font-size: 13px;
-      padding: 4px 8px;
+      padding: 5px 8px;
       border: 1px solid #bbb;
       border-radius: 4px;
       background: #fff;
+    }
+    .excel-btn {
+      background: #0b7a5c;
+      color: #fff;
+      border: 1px solid #09634a;
+      border-radius: 4px;
+      padding: 5px 12px;
+      font-size: 13px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .excel-btn:hover {
+      background: #09634a;
     }
     .table-wrap {
       width: 100%;
@@ -76,7 +97,7 @@
       width: 100%;
       border-collapse: collapse;
       font-size: 13px;
-      min-width: 1180px;
+      min-width: 1200px;
     }
     th, td {
       border: 1px solid #666;
@@ -228,6 +249,208 @@
       return 'pos';
     }
 
+    function buildExcelSheetForDay(sheet) {
+      const p = toRocParts(sheet.date);
+      const changeNum = Number(sheet.indexChange || 0);
+      const changeSign = changeNum > 0 ? '+' : '';
+      const changeText = `${changeSign}${fmtDec(changeNum, 2)}`;
+
+      const thinBorder = {
+        top: { style: 'thin', color: { rgb: '444444' } },
+        bottom: { style: 'thin', color: { rgb: '444444' } },
+        left: { style: 'thin', color: { rgb: '444444' } },
+        right: { style: 'thin', color: { rgb: '444444' } }
+      };
+
+      const headerStyle = {
+        font: { name: 'Microsoft JhengHei', sz: 10, bold: true },
+        alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+        border: thinBorder
+      };
+
+      const makeNumCell = (val, numFmt, showZero = false, redIfNeg = false) => {
+        if (val === null || val === undefined || val === '') {
+          return { v: '', t: 's', s: { font: { name: 'Microsoft JhengHei', sz: 10 }, border: thinBorder } };
+        }
+        const n = Number(val);
+        if (Number.isNaN(n) || (n === 0 && !showZero)) {
+          return { v: '', t: 's', s: { font: { name: 'Microsoft JhengHei', sz: 10 }, border: thinBorder } };
+        }
+        const isNeg = redIfNeg && n < 0;
+        return {
+          v: n,
+          t: 'n',
+          z: numFmt,
+          s: {
+            numFmt,
+            font: { name: 'Microsoft JhengHei', sz: 10, color: { rgb: isNeg ? 'C92A2A' : '111111' } },
+            alignment: { horizontal: 'right', vertical: 'center' },
+            border: thinBorder
+          }
+        };
+      };
+
+      const makeTextCell = (text, align = 'left', bold = false) => ({
+        v: text || '',
+        t: 's',
+        s: {
+          font: { name: 'Microsoft JhengHei', sz: 10, bold },
+          alignment: { horizontal: align, vertical: 'center' },
+          border: thinBorder
+        }
+      });
+
+      const emptyHeaderRow = () => Array.from({ length: 17 }, () => ({ v: '', t: 's', s: headerStyle }));
+
+      const row0 = Array.from({ length: 17 }, () => ({ v: '', t: 's' }));
+      row0[0] = {
+        v: `台畜敦南公司 - 股票買賣記錄 - ${p.rocYear}年 ${p.month}月`,
+        t: 's',
+        s: { font: { name: 'Microsoft JhengHei', sz: 15, bold: true } }
+      };
+
+      const row1 = Array.from({ length: 17 }, () => ({ v: '', t: 's' }));
+      row1[0] = {
+        v: `日期: ${p.rocYear}年 ${p.mm}月${p.dd}日 ( ${p.weekday} )`,
+        t: 's',
+        s: { font: { name: 'Microsoft JhengHei', sz: 11, bold: true } }
+      };
+      row1[4] = {
+        v: `本日加權指數 → ${fmtDec(sheet.indexClose, 2)}  (${changeText})`,
+        t: 's',
+        s: {
+          font: {
+            name: 'Microsoft JhengHei',
+            sz: 11,
+            bold: true,
+            color: { rgb: changeNum < 0 ? 'C92A2A' : '111111' }
+          }
+        }
+      };
+      row1[10] = {
+        v: `本日成交值(億元) → ${fmtDec(sheet.turnoverYi, 2)}`,
+        t: 's',
+        s: { font: { name: 'Microsoft JhengHei', sz: 11, bold: true } }
+      };
+
+      const row2 = [];
+      const row3 = Array.from({ length: 17 }, () => ({ v: '', t: 's' }));
+      row3[0] = {
+        v: 'A:以交易目的之金融商品(平時損益準備入損益表)',
+        t: 's',
+        s: { font: { name: 'Microsoft JhengHei', sz: 11, bold: true } }
+      };
+
+      const row4 = emptyHeaderRow();
+      row4[0] = { v: '股票名稱', t: 's', s: headerStyle };
+      row4[1] = { v: '每股成本\n(考慮股票股利)', t: 's', s: headerStyle };
+      row4[2] = { v: '本日股數異動', t: 's', s: headerStyle };
+      row4[7] = { v: '本日出售(損)益計算', t: 's', s: headerStyle };
+      row4[10] = { v: '未實現(出售)股票訊息', t: 's', s: headerStyle };
+      row4[13] = { v: '投資損益', t: 's', s: headerStyle };
+      row4[14] = { v: '本月', t: 's', s: headerStyle };
+      row4[15] = { v: '累計至\n上期', t: 's', s: headerStyle };
+      row4[16] = { v: '合計', t: 's', s: headerStyle };
+
+      const row5 = emptyHeaderRow();
+      row5[2] = { v: '期初', t: 's', s: headerStyle };
+      row5[3] = { v: '+ 股票股利', t: 's', s: headerStyle };
+      row5[4] = { v: '+ 購買', t: 's', s: headerStyle };
+      row5[5] = { v: '- 出售', t: 's', s: headerStyle };
+      row5[6] = { v: '= 期末', t: 's', s: headerStyle };
+      row5[7] = { v: '售價\n(每股)', t: 's', s: headerStyle };
+      row5[8] = { v: '手續費+\n證交稅', t: 's', s: headerStyle };
+      row5[9] = { v: '本日出售\n(損)益', t: 's', s: headerStyle };
+      row5[10] = { v: '(未出售股票)\n成本合計', t: 's', s: headerStyle };
+      row5[11] = { v: '本日收盤價', t: 's', s: headerStyle };
+      row5[12] = { v: '預估損益', t: 's', s: headerStyle };
+
+      const aoa = [row0, row1, row2, row3, row4, row5];
+
+      const holdings = sheet.holdings || [];
+      let sumRealized = 0;
+      let sumCostTotal = 0;
+      let sumEstProfit = 0;
+
+      holdings.forEach(h => {
+        sumRealized += Number(h.realizedProfit || 0);
+        sumCostTotal += Number(h.costTotal || 0);
+        sumEstProfit += Number(h.estimatedProfit || 0);
+
+        const perShareSale = (h.salePrice && h.soldShares)
+          ? Number((h.salePrice / h.soldShares).toFixed(2))
+          : null;
+
+        aoa.push([
+          makeTextCell(`${h.name}(${h.ticker})`, 'left'),
+          makeNumCell(h.averageCost, '0.#####', true, false),
+          makeNumCell(h.openingShares, '#,##0', true, false),
+          makeNumCell(h.stockDividendShares, '#,##0', false, false),
+          makeNumCell(h.purchasedShares, '#,##0', false, false),
+          makeNumCell(h.soldShares, '#,##0', false, false),
+          makeNumCell(h.endingShares, '#,##0', true, false),
+          makeNumCell(perShareSale, '#,##0.00', false, false),
+          makeNumCell(h.feesTax, '#,##0', false, false),
+          makeNumCell(h.realizedProfit, '#,##0', h.realizedProfit !== null && h.realizedProfit !== undefined, true),
+          makeNumCell(h.costTotal, '#,##0', true, false),
+          makeNumCell(h.close, '#,##0.00', true, false),
+          makeNumCell(h.estimatedProfit, '#,##0', true, true),
+          makeTextCell(h.investmentStatus || '', 'center'),
+          makeNumCell(h.monthValue, '#,##0', true, true),
+          makeNumCell(h.cumulativePrevious, '#,##0', true, true),
+          makeNumCell(h.totalValue, '#,##0', true, true)
+        ]);
+      });
+
+      aoa.push([
+        makeTextCell('合計', 'left', true),
+        makeTextCell('', 'right'),
+        makeTextCell('', 'right'),
+        makeTextCell('', 'right'),
+        makeTextCell('', 'right'),
+        makeTextCell('', 'right'),
+        makeTextCell('', 'right'),
+        makeTextCell('', 'right'),
+        makeTextCell('', 'right'),
+        makeNumCell(Math.round(sumRealized), '#,##0', true, true),
+        makeNumCell(Math.round(sumCostTotal), '#,##0', true, false),
+        makeTextCell('', 'right'),
+        makeNumCell(Math.round(sumEstProfit), '#,##0', true, true),
+        { v: '', t: 's' },
+        { v: '', t: 's' },
+        { v: '', t: 's' },
+        { v: '', t: 's' }
+      ]);
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 16 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 3 } },
+        { s: { r: 1, c: 4 }, e: { r: 1, c: 9 } },
+        { s: { r: 1, c: 10 }, e: { r: 1, c: 16 } },
+        { s: { r: 3, c: 0 }, e: { r: 3, c: 16 } },
+        { s: { r: 4, c: 0 }, e: { r: 5, c: 0 } },
+        { s: { r: 4, c: 1 }, e: { r: 5, c: 1 } },
+        { s: { r: 4, c: 2 }, e: { r: 4, c: 6 } },
+        { s: { r: 4, c: 7 }, e: { r: 4, c: 9 } },
+        { s: { r: 4, c: 10 }, e: { r: 4, c: 12 } },
+        { s: { r: 4, c: 13 }, e: { r: 5, c: 13 } },
+        { s: { r: 4, c: 14 }, e: { r: 5, c: 14 } },
+        { s: { r: 4, c: 15 }, e: { r: 5, c: 15 } },
+        { s: { r: 4, c: 16 }, e: { r: 5, c: 16 } }
+      ];
+      ws['!cols'] = [
+        { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 11 }, { wch: 10 },
+        { wch: 10 }, { wch: 10 }, { wch: 11 }, { wch: 12 }, { wch: 13 },
+        { wch: 15 }, { wch: 12 }, { wch: 14 }, { wch: 10 }, { wch: 14 },
+        { wch: 14 }, { wch: 14 }
+      ];
+      ws['!rows'] = [
+        { hpt: 24 }, { hpt: 20 }, { hpt: 10 }, { hpt: 20 }, { hpt: 22 }, { hpt: 30 }
+      ];
+      return ws;
+    }
+
     async function loadData() {
       const app = document.getElementById('app');
       try {
@@ -268,6 +491,34 @@
         const months = Array.from(new Set(allSheets.map(s => s.date.slice(0, 7)))).sort().reverse();
         let currentDate = raw.date || allSheets[allSheets.length - 1]?.date;
         let currentMonth = currentDate.slice(0, 7);
+
+        function exportCurrentMonthExcel() {
+          if (typeof XLSX === 'undefined') {
+            alert('Excel 匯出元件載入中，請稍候 2 秒再點一次。');
+            return;
+          }
+          const monthSheets = allSheets
+            .filter(s => s.date.startsWith(currentMonth))
+            .sort((a, b) => b.date.localeCompare(a.date));
+
+          if (monthSheets.length === 0) {
+            alert('本月尚無資料可匯出。');
+            return;
+          }
+
+          const wb = XLSX.utils.book_new();
+          monthSheets.forEach(s => {
+            const sp = toRocParts(s.date);
+            const tabName = `${sp.mm}${sp.dd}`;
+            const ws = buildExcelSheetForDay(s);
+            XLSX.utils.book_append_sheet(wb, ws, tabName);
+          });
+
+          const [yy, mm] = currentMonth.split('-').map(Number);
+          const rocY = yy - 1911;
+          const fileName = `台畜敦南股票買賣記錄-${rocY}年${mm}月.xlsx`;
+          XLSX.writeFile(wb, fileName);
+        }
 
         function render() {
           const monthSheets = allSheets
@@ -312,7 +563,7 @@
                 <td>${fmtInt(h.feesTax)}</td>
                 <td class="group-right ${clsProfit(h.realizedProfit)}">${h.realizedProfit !== null && h.realizedProfit !== undefined ? fmtInt(h.realizedProfit, true) : ''}</td>
                 <td>${fmtInt(h.costTotal, true)}</td>
-                <td>${fmtPrice(h.close)}</td>
+                <td>${fmtDec(h.close, 2)}</td>
                 <td class="group-right ${clsProfit(h.estimatedProfit)}">${fmtInt(h.estimatedProfit, true)}</td>
                 <td class="text-center summary-side">${h.investmentStatus || ''}</td>
                 <td class="summary-side ${clsProfit(h.monthValue)}">${fmtInt(h.monthValue, true)}</td>
@@ -326,6 +577,8 @@
             const [yy, mm] = m.split('-').map(Number);
             return `<option value="${m}" ${m === currentMonth ? 'selected' : ''}>${yy - 1911}年 ${String(mm).padStart(2, '0')}月</option>`;
           }).join('');
+
+          const [curY, curM] = currentMonth.split('-').map(Number);
 
           const tabsHtml = monthSheets.map(s => {
             const sp = toRocParts(s.date);
@@ -349,8 +602,11 @@
 
             <div class="section-header">
               <div class="section-title">A:以交易目的之金融商品(平時損益準備入損益表)</div>
-              <div class="month-picker">
-                切換月份：<select id="monthSelect">${monthOptions}</select>
+              <div class="toolbar-right">
+                <div class="month-picker">
+                  切換月份：<select id="monthSelect">${monthOptions}</select>
+                </div>
+                <button type="button" class="excel-btn" id="downloadExcelBtn">下載 ${curY - 1911}年${curM}月 Excel</button>
               </div>
             </div>
 
@@ -378,7 +634,7 @@
                     <th>手續費+<br>證交稅</th>
                     <th class="group-right">本日出售<br>(損)益</th>
                     <th>(未出售股票)<br>成本合計</th>
-                    <th>本日收盤<br>價</th>
+                    <th>本日收盤價</th>
                     <th class="group-right">預估損益</th>
                   </tr>
                 </thead>
@@ -422,6 +678,8 @@
             if (firstInMonth) currentDate = firstInMonth.date;
             render();
           });
+
+          document.getElementById('downloadExcelBtn').addEventListener('click', exportCurrentMonthExcel);
 
           document.querySelectorAll('.tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
