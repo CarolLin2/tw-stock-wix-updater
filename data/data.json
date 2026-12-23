@@ -1,9 +1,9 @@
 {
   "date": "2026-12-22",
   "indexClose": 38667.49,
-  "indexChange": 853.2,
-  "turnoverYi": 7260.05,
-  "updatedAt": "2026-12-22T15:49:54+08:00",
+  "indexChange": -853.2,
+  "turnoverYi": 7313.93,
+  "updatedAt": "2026-12-23T09:57:39+08:00",
   "holdings": [
     {
       "name": "順達",
@@ -1640,10 +1640,10 @@
     },
     {
       "date": "2026-12-21",
-      "indexClose": 39520.69140625,
+      "indexClose": 39520.69,
       "indexChange": 1083.31,
-      "turnoverYi": 42250,
-      "updatedAt": "2026-12-22T17:25:01+08:00",
+      "turnoverYi": 7536.53,
+      "updatedAt": "2026-12-23T09:57:26+08:00",
       "holdings": [
         {
           "name": "順達",
@@ -1670,9 +1670,9 @@
     {
       "date": "2026-12-22",
       "indexClose": 38667.49,
-      "indexChange": 853.2,
-      "turnoverYi": 7260.05,
-      "updatedAt": "2026-12-22T15:49:54+08:00",
+      "indexChange": -853.2,
+      "turnoverYi": 7313.93,
+      "updatedAt": "2026-12-23T09:57:39+08:00",
       "holdings": [
         {
           "name": "順達",
