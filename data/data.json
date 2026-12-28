@@ -1,9 +1,9 @@
 {
-  "date": "2026-12-24",
-  "indexClose": 38040.02,
-  "indexChange": 768.89,
-  "turnoverYi": 5864.89,
-  "updatedAt": "2026-12-24T16:09:31+08:00",
+  "date": "2026-12-28",
+  "indexClose": 37870.34,
+  "indexChange": -169.68,
+  "turnoverYi": 5406.28,
+  "updatedAt": "2026-12-28T16:29:13+08:00",
   "holdings": [
     {
       "name": "順達",
@@ -19,11 +19,11 @@
       "realizedProfit": null,
       "costTotal": 8949263,
       "investmentStatus": "未實現",
-      "close": 149,
-      "estimatedProfit": -4330263,
-      "monthValue": -1502449,
+      "close": 152.5,
+      "estimatedProfit": -4221763,
+      "monthValue": -1393949,
       "cumulativePrevious": -2827814,
-      "totalValue": -4330263,
+      "totalValue": -4221763,
       "costFormula": "8950314-1051"
     }
   ],
@@ -2900,6 +2900,48 @@
           "totalValue": -4330263
         }
       }
+    },
+    {
+      "date": "2026-12-28",
+      "indexClose": 37870.34,
+      "indexChange": -169.68,
+      "turnoverYi": 5406.28,
+      "updatedAt": "2026-12-28T16:29:13+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.6859,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8949263,
+          "investmentStatus": "未實現",
+          "close": 152.5,
+          "estimatedProfit": -4221763,
+          "monthValue": -1393949,
+          "cumulativePrevious": -2827814,
+          "totalValue": -4221763,
+          "costFormula": "8950314-1051"
+        }
+      ],
+      "ledgerSummary": {
+        "realized": {
+          "monthValue": 0,
+          "cumulativePrevious": 6001087.666666666,
+          "totalValue": 6001087.666666666
+        },
+        "unrealized": {
+          "monthValue": -1393949,
+          "cumulativePrevious": -2827814,
+          "totalValue": -4221763
+        }
+      }
     }
   ],
   "ledgerSummary": {
@@ -2909,9 +2951,9 @@
       "totalValue": 6001087.666666666
     },
     "unrealized": {
-      "monthValue": -1502449,
+      "monthValue": -1393949,
       "cumulativePrevious": -2827814,
-      "totalValue": -4330263
+      "totalValue": -4221763
     }
   }
 }
