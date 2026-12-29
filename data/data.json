@@ -1,9 +1,9 @@
 {
-  "date": "2026-12-28",
-  "indexClose": 37870.34,
-  "indexChange": -169.68,
-  "turnoverYi": 5406.28,
-  "updatedAt": "2026-12-28T16:29:13+08:00",
+  "date": "2026-12-29",
+  "indexClose": 38774.44,
+  "indexChange": 904.1,
+  "turnoverYi": 5415.77,
+  "updatedAt": "2026-12-29T16:18:35+08:00",
   "holdings": [
     {
       "name": "順達",
@@ -19,11 +19,11 @@
       "realizedProfit": null,
       "costTotal": 8949263,
       "investmentStatus": "未實現",
-      "close": 152.5,
-      "estimatedProfit": -4221763,
-      "monthValue": -1393949,
+      "close": 162.5,
+      "estimatedProfit": -3911763,
+      "monthValue": -1083949,
       "cumulativePrevious": -2827814,
-      "totalValue": -4221763,
+      "totalValue": -3911763,
       "costFormula": "8950314-1051"
     }
   ],
@@ -1386,9 +1386,9 @@
           "totalValue": 0
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -334843,
+          "cumulativePrevious": -318000,
+          "totalValue": -652843
         }
       }
     },
@@ -1458,9 +1458,9 @@
           "totalValue": 0
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -1256301,
+          "cumulativePrevious": -318000,
+          "totalValue": -1574301
         }
       }
     },
@@ -1564,9 +1564,9 @@
           "totalValue": 0
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 537170,
+          "cumulativePrevious": -318000,
+          "totalValue": 219170
         }
       }
     },
@@ -1670,9 +1670,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 503175,
+          "cumulativePrevious": -318000,
+          "totalValue": 185175
         }
       }
     },
@@ -1742,9 +1742,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -2094325,
+          "cumulativePrevious": -318000,
+          "totalValue": -2412325
         }
       }
     },
@@ -1814,9 +1814,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -657625,
+          "cumulativePrevious": -318000,
+          "totalValue": -975625
         }
       }
     },
@@ -1886,9 +1886,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -197125,
+          "cumulativePrevious": -318000,
+          "totalValue": -515125
         }
       }
     },
@@ -1958,9 +1958,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -1161725,
+          "cumulativePrevious": -318000,
+          "totalValue": -1479725
         }
       }
     },
@@ -2030,9 +2030,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -745225,
+          "cumulativePrevious": -318000,
+          "totalValue": -1063225
         }
       }
     },
@@ -2102,9 +2102,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -863625,
+          "cumulativePrevious": -318000,
+          "totalValue": -1181625
         }
       }
     },
@@ -2174,9 +2174,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -926425,
+          "cumulativePrevious": -318000,
+          "totalValue": -1244425
         }
       }
     },
@@ -2246,9 +2246,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -1161025,
+          "cumulativePrevious": -318000,
+          "totalValue": -1479025
         }
       }
     },
@@ -2318,9 +2318,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -1500425,
+          "cumulativePrevious": -318000,
+          "totalValue": -1818425
         }
       }
     },
@@ -2390,9 +2390,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -319725,
+          "cumulativePrevious": -318000,
+          "totalValue": -637725
         }
       }
     },
@@ -2462,9 +2462,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -2196125,
+          "cumulativePrevious": -318000,
+          "totalValue": -2514125
         }
       }
     },
@@ -2534,9 +2534,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -1275725,
+          "cumulativePrevious": -318000,
+          "totalValue": -1593725
         }
       }
     },
@@ -2606,9 +2606,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 868975,
+          "cumulativePrevious": -318000,
+          "totalValue": 550975
         }
       }
     },
@@ -2678,9 +2678,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1791475,
+          "cumulativePrevious": -318000,
+          "totalValue": 1473475
         }
       }
     },
@@ -2750,9 +2750,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1935375,
+          "cumulativePrevious": -318000,
+          "totalValue": 1617375
         }
       }
     },
@@ -2822,9 +2822,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 992875,
+          "cumulativePrevious": -318000,
+          "totalValue": 674875
         }
       }
     },
@@ -2894,9 +2894,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 74275,
+          "cumulativePrevious": -318000,
+          "totalValue": -243725
         }
       }
     },
@@ -2963,9 +2963,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 959900,
+          "cumulativePrevious": -243725,
+          "totalValue": 716175
         }
       }
     },
@@ -3034,9 +3034,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -449498,
+          "cumulativePrevious": -243725,
+          "totalValue": -693223
         }
       }
     },
@@ -3105,9 +3105,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 993202,
+          "cumulativePrevious": -243725,
+          "totalValue": 749477
         }
       }
     },
@@ -3176,9 +3176,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2835502,
+          "cumulativePrevious": -243725,
+          "totalValue": 2591777
         }
       }
     },
@@ -3247,9 +3247,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2048102,
+          "cumulativePrevious": -243725,
+          "totalValue": 1804377
         }
       }
     },
@@ -3318,9 +3318,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2594702,
+          "cumulativePrevious": -243725,
+          "totalValue": 2350977
         }
       }
     },
@@ -3389,9 +3389,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1628102,
+          "cumulativePrevious": -243725,
+          "totalValue": 1384377
         }
       }
     },
@@ -3460,9 +3460,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1405702,
+          "cumulativePrevious": -243725,
+          "totalValue": 1161977
         }
       }
     },
@@ -3531,9 +3531,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1349302,
+          "cumulativePrevious": -243725,
+          "totalValue": 1105577
         }
       }
     },
@@ -3602,9 +3602,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1300302,
+          "cumulativePrevious": -243725,
+          "totalValue": 1056577
         }
       }
     },
@@ -3673,9 +3673,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1894202,
+          "cumulativePrevious": -243725,
+          "totalValue": 1650477
         }
       }
     },
@@ -3744,9 +3744,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2588102,
+          "cumulativePrevious": -243725,
+          "totalValue": 2344377
         }
       }
     },
@@ -3815,9 +3815,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 3410702,
+          "cumulativePrevious": -243725,
+          "totalValue": 3166977
         }
       }
     },
@@ -3886,9 +3886,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 6076602,
+          "cumulativePrevious": -243725,
+          "totalValue": 5832877
         }
       }
     },
@@ -3957,9 +3957,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 4971602,
+          "cumulativePrevious": -243725,
+          "totalValue": 4727877
         }
       }
     },
@@ -4028,9 +4028,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 4103202,
+          "cumulativePrevious": -243725,
+          "totalValue": 3859477
         }
       }
     },
@@ -4099,9 +4099,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 4654702,
+          "cumulativePrevious": -243725,
+          "totalValue": 4410977
         }
       }
     },
@@ -4170,9 +4170,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 3945902,
+          "cumulativePrevious": -243725,
+          "totalValue": 3702177
         }
       }
     },
@@ -4241,9 +4241,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 3192902,
+          "cumulativePrevious": -243725,
+          "totalValue": 2949177
         }
       }
     },
@@ -4312,9 +4312,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2813402,
+          "cumulativePrevious": -243725,
+          "totalValue": 2569677
         }
       }
     },
@@ -4383,9 +4383,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 331300,
+          "cumulativePrevious": 2569677,
+          "totalValue": 2900977
         }
       }
     },
@@ -4454,9 +4454,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1170600,
+          "cumulativePrevious": 2569677,
+          "totalValue": 3740277
         }
       }
     },
@@ -4525,9 +4525,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2551200,
+          "cumulativePrevious": 2569677,
+          "totalValue": 5120877
         }
       }
     },
@@ -4596,9 +4596,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 3199200,
+          "cumulativePrevious": 2569677,
+          "totalValue": 5768877
         }
       }
     },
@@ -4667,9 +4667,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2877800,
+          "cumulativePrevious": 2569677,
+          "totalValue": 5447477
         }
       }
     },
@@ -4738,9 +4738,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 4271800,
+          "cumulativePrevious": 2569677,
+          "totalValue": 6841477
         }
       }
     },
@@ -4809,9 +4809,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 4102500,
+          "cumulativePrevious": 2569677,
+          "totalValue": 6672177
         }
       }
     },
@@ -4880,9 +4880,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 3482200,
+          "cumulativePrevious": 2569677,
+          "totalValue": 6051877
         }
       }
     },
@@ -4951,9 +4951,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2290100,
+          "cumulativePrevious": 2569677,
+          "totalValue": 4859777
         }
       }
     },
@@ -5022,9 +5022,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1564600,
+          "cumulativePrevious": 2569677,
+          "totalValue": 4134277
         }
       }
     },
@@ -5093,9 +5093,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2044600,
+          "cumulativePrevious": 2569677,
+          "totalValue": 4614277
         }
       }
     },
@@ -5164,9 +5164,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1400300,
+          "cumulativePrevious": 2569677,
+          "totalValue": 3969977
         }
       }
     },
@@ -5235,9 +5235,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 420300,
+          "cumulativePrevious": 2569677,
+          "totalValue": 2989977
         }
       }
     },
@@ -5306,9 +5306,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1196800,
+          "cumulativePrevious": 2569677,
+          "totalValue": 3766477
         }
       }
     },
@@ -5377,9 +5377,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 3424150,
+          "cumulativePrevious": 2569677,
+          "totalValue": 5993827
         }
       }
     },
@@ -5448,9 +5448,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 6308800,
+          "cumulativePrevious": 2569677,
+          "totalValue": 8878477
         }
       }
     },
@@ -5519,9 +5519,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 8754800,
+          "cumulativePrevious": 2569677,
+          "totalValue": 11324477
         }
       }
     },
@@ -5590,9 +5590,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 8804900,
+          "cumulativePrevious": 2569677,
+          "totalValue": 11374577
         }
       }
     },
@@ -5661,9 +5661,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 7452300,
+          "cumulativePrevious": 2569677,
+          "totalValue": 10021977
         }
       }
     },
@@ -5732,9 +5732,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 8419600,
+          "cumulativePrevious": 2569677,
+          "totalValue": 10989277
         }
       }
     },
@@ -5803,9 +5803,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 191600,
+          "cumulativePrevious": 10989277,
+          "totalValue": 11180877
         }
       }
     },
@@ -5874,9 +5874,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -296000,
+          "cumulativePrevious": 10989277,
+          "totalValue": 10693277
         }
       }
     },
@@ -5945,9 +5945,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2598100,
+          "cumulativePrevious": 10989277,
+          "totalValue": 13587377
         }
       }
     },
@@ -6016,9 +6016,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1049500,
+          "cumulativePrevious": 10989277,
+          "totalValue": 12038777
         }
       }
     },
@@ -6087,9 +6087,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -1263100,
+          "cumulativePrevious": 10989277,
+          "totalValue": 9726177
         }
       }
     },
@@ -6158,9 +6158,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -3837800,
+          "cumulativePrevious": 10989277,
+          "totalValue": 7151477
         }
       }
     },
@@ -6229,9 +6229,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -1681800,
+          "cumulativePrevious": 10989277,
+          "totalValue": 9307477
         }
       }
     },
@@ -6300,9 +6300,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -3402800,
+          "cumulativePrevious": 10989277,
+          "totalValue": 7586477
         }
       }
     },
@@ -6371,9 +6371,9 @@
           "totalValue": -70303
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -4159300,
+          "cumulativePrevious": 10989277,
+          "totalValue": 6829977
         }
       }
     },
@@ -6442,9 +6442,9 @@
           "totalValue": 587548.9999999998
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -3475716,
+          "cumulativePrevious": 10989277,
+          "totalValue": 7513561
         }
       }
     },
@@ -6513,9 +6513,9 @@
           "totalValue": 4643949
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -6492973,
+          "cumulativePrevious": 10989277,
+          "totalValue": 4496304
         }
       }
     },
@@ -6567,9 +6567,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -8198016,
+          "cumulativePrevious": 10989277,
+          "totalValue": 2791261
         }
       }
     },
@@ -6621,9 +6621,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -8416516,
+          "cumulativePrevious": 10989277,
+          "totalValue": 2572761
         }
       }
     },
@@ -6675,9 +6675,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -8227216,
+          "cumulativePrevious": 10989277,
+          "totalValue": 2762061
         }
       }
     },
@@ -6729,9 +6729,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -7837116,
+          "cumulativePrevious": 10989277,
+          "totalValue": 3152161
         }
       }
     },
@@ -6783,9 +6783,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -8412116,
+          "cumulativePrevious": 10989277,
+          "totalValue": 2577161
         }
       }
     },
@@ -6837,9 +6837,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -8612916,
+          "cumulativePrevious": 10989277,
+          "totalValue": 2376361
         }
       }
     },
@@ -6891,9 +6891,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -8844716,
+          "cumulativePrevious": 10989277,
+          "totalValue": 2144561
         }
       }
     },
@@ -6945,9 +6945,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -9285216,
+          "cumulativePrevious": 10989277,
+          "totalValue": 1704061
         }
       }
     },
@@ -6999,9 +6999,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -9217116,
+          "cumulativePrevious": 10989277,
+          "totalValue": 1772161
         }
       }
     },
@@ -7053,9 +7053,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -8740316,
+          "cumulativePrevious": 10989277,
+          "totalValue": 2248961
         }
       }
     },
@@ -7106,9 +7106,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -130900,
+          "cumulativePrevious": 2248961,
+          "totalValue": 2118061
         }
       }
     },
@@ -7159,9 +7159,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -154800,
+          "cumulativePrevious": 2248961,
+          "totalValue": 2094161
         }
       }
     },
@@ -7213,9 +7213,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -296791,
+          "cumulativePrevious": 2248961,
+          "totalValue": 1952170
         }
       }
     },
@@ -7267,9 +7267,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 222459,
+          "cumulativePrevious": 2248961,
+          "totalValue": 2471420
         }
       }
     },
@@ -7321,9 +7321,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -548041,
+          "cumulativePrevious": 2248961,
+          "totalValue": 1700920
         }
       }
     },
@@ -7375,9 +7375,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 337459,
+          "cumulativePrevious": 2248961,
+          "totalValue": 2586420
         }
       }
     },
@@ -7429,9 +7429,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 946959,
+          "cumulativePrevious": 2248961,
+          "totalValue": 3195920
         }
       }
     },
@@ -7483,9 +7483,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1027459,
+          "cumulativePrevious": 2248961,
+          "totalValue": 3276420
         }
       }
     },
@@ -7537,9 +7537,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 624959,
+          "cumulativePrevious": 2248961,
+          "totalValue": 2873920
         }
       }
     },
@@ -7591,9 +7591,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 320659,
+          "cumulativePrevious": 2248961,
+          "totalValue": 2569620
         }
       }
     },
@@ -7645,9 +7645,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 303859,
+          "cumulativePrevious": 2248961,
+          "totalValue": 2552820
         }
       }
     },
@@ -7699,9 +7699,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -665641,
+          "cumulativePrevious": 2248961,
+          "totalValue": 1583320
         }
       }
     },
@@ -7753,9 +7753,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -1358341,
+          "cumulativePrevious": 2248961,
+          "totalValue": 890620
         }
       }
     },
@@ -7807,9 +7807,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -755041,
+          "cumulativePrevious": 2248961,
+          "totalValue": 1493920
         }
       }
     },
@@ -7861,9 +7861,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -433041,
+          "cumulativePrevious": 2248961,
+          "totalValue": 1815920
         }
       }
     },
@@ -7915,9 +7915,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -490541,
+          "cumulativePrevious": 2248961,
+          "totalValue": 1758420
         }
       }
     },
@@ -7969,9 +7969,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -714341,
+          "cumulativePrevious": 2248961,
+          "totalValue": 1534620
         }
       }
     },
@@ -8023,9 +8023,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -893041,
+          "cumulativePrevious": 2248961,
+          "totalValue": 1355920
         }
       }
     },
@@ -8077,9 +8077,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -1749341,
+          "cumulativePrevious": 2248961,
+          "totalValue": 499620
         }
       }
     },
@@ -8131,9 +8131,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -2464041,
+          "cumulativePrevious": 2248961,
+          "totalValue": -215080
         }
       }
     },
@@ -8185,9 +8185,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -2955041,
+          "cumulativePrevious": 2248961,
+          "totalValue": -706080
         }
       }
     },
@@ -8239,9 +8239,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -2805541,
+          "cumulativePrevious": 2248961,
+          "totalValue": -556580
         }
       }
     },
@@ -8293,9 +8293,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 396300,
+          "cumulativePrevious": -556580,
+          "totalValue": -160280
         }
       }
     },
@@ -8347,9 +8347,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 753700,
+          "cumulativePrevious": -556580,
+          "totalValue": 197120
         }
       }
     },
@@ -8401,9 +8401,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 705100,
+          "cumulativePrevious": -556580,
+          "totalValue": 148520
         }
       }
     },
@@ -8455,9 +8455,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1446400,
+          "cumulativePrevious": -556580,
+          "totalValue": 889820
         }
       }
     },
@@ -8509,9 +8509,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1096000,
+          "cumulativePrevious": -556580,
+          "totalValue": 539420
         }
       }
     },
@@ -8563,9 +8563,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1783400,
+          "cumulativePrevious": -556580,
+          "totalValue": 1226820
         }
       }
     },
@@ -8617,9 +8617,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2457500,
+          "cumulativePrevious": -556580,
+          "totalValue": 1900920
         }
       }
     },
@@ -8671,9 +8671,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2781200,
+          "cumulativePrevious": -556580,
+          "totalValue": 2224620
         }
       }
     },
@@ -8725,9 +8725,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2612300,
+          "cumulativePrevious": -556580,
+          "totalValue": 2055720
         }
       }
     },
@@ -8779,9 +8779,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2303500,
+          "cumulativePrevious": -556580,
+          "totalValue": 1746920
         }
       }
     },
@@ -8833,9 +8833,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2300000,
+          "cumulativePrevious": -556580,
+          "totalValue": 1743420
         }
       }
     },
@@ -8887,9 +8887,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2044400,
+          "cumulativePrevious": -556580,
+          "totalValue": 1487820
         }
       }
     },
@@ -8941,9 +8941,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1744500,
+          "cumulativePrevious": -556580,
+          "totalValue": 1187920
         }
       }
     },
@@ -8995,9 +8995,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1427800,
+          "cumulativePrevious": -556580,
+          "totalValue": 871220
         }
       }
     },
@@ -9049,9 +9049,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 1324300,
+          "cumulativePrevious": -556580,
+          "totalValue": 767720
         }
       }
     },
@@ -9103,9 +9103,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 766100,
+          "cumulativePrevious": -556580,
+          "totalValue": 209520
         }
       }
     },
@@ -9157,9 +9157,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 759200,
+          "cumulativePrevious": -556580,
+          "totalValue": 202620
         }
       }
     },
@@ -9211,9 +9211,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2117100,
+          "cumulativePrevious": -556580,
+          "totalValue": 1560520
         }
       }
     },
@@ -9265,9 +9265,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2431800,
+          "cumulativePrevious": -556580,
+          "totalValue": 1875220
         }
       }
     },
@@ -9319,9 +9319,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2574100,
+          "cumulativePrevious": -556580,
+          "totalValue": 2017520
         }
       }
     },
@@ -9373,9 +9373,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 2290100,
+          "cumulativePrevious": -556580,
+          "totalValue": 1733520
         }
       }
     },
@@ -9427,9 +9427,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 469700,
+          "cumulativePrevious": 1733520,
+          "totalValue": 2203220
         }
       }
     },
@@ -9481,9 +9481,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 36400,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1769920
         }
       }
     },
@@ -9535,9 +9535,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -354600,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1378920
         }
       }
     },
@@ -9589,9 +9589,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -112200,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1621320
         }
       }
     },
@@ -9643,9 +9643,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -137000,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1596520
         }
       }
     },
@@ -9697,9 +9697,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -321900,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1411620
         }
       }
     },
@@ -9751,9 +9751,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -533300,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1200220
         }
       }
     },
@@ -9805,9 +9805,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -298100,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1435420
         }
       }
     },
@@ -9859,9 +9859,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -637700,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1095820
         }
       }
     },
@@ -9913,9 +9913,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -605000,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1128520
         }
       }
     },
@@ -9967,9 +9967,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -687200,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1046320
         }
       }
     },
@@ -10021,9 +10021,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -469600,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1263920
         }
       }
     },
@@ -10075,9 +10075,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -719900,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1013620
         }
       }
     },
@@ -10129,9 +10129,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -505000,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1228520
         }
       }
     },
@@ -10183,9 +10183,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -51200,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1682320
         }
       }
     },
@@ -10237,9 +10237,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -108700,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1624820
         }
       }
     },
@@ -10291,9 +10291,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -207800,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1525720
         }
       }
     },
@@ -10345,9 +10345,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -242300,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1491220
         }
       }
     },
@@ -10399,9 +10399,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": -106900,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1626620
         }
       }
     },
@@ -10453,9 +10453,9 @@
           "totalValue": 6862656.666666666
         },
         "unrealized": {
-          "monthValue": 0,
-          "cumulativePrevious": 0,
-          "totalValue": 0
+          "monthValue": 201800,
+          "cumulativePrevious": 1733520,
+          "totalValue": 1935320
         }
       }
     },
@@ -13373,6 +13373,48 @@
           "totalValue": -4221763
         }
       }
+    },
+    {
+      "date": "2026-12-29",
+      "indexClose": 38774.44,
+      "indexChange": 904.1,
+      "turnoverYi": 5415.77,
+      "updatedAt": "2026-12-29T16:18:35+08:00",
+      "holdings": [
+        {
+          "name": "順達",
+          "ticker": "3211",
+          "averageCost": 288.6859,
+          "openingShares": 31000,
+          "stockDividendShares": null,
+          "purchasedShares": null,
+          "soldShares": null,
+          "endingShares": 31000,
+          "salePrice": null,
+          "feesTax": null,
+          "realizedProfit": null,
+          "costTotal": 8949263,
+          "investmentStatus": "未實現",
+          "close": 162.5,
+          "estimatedProfit": -3911763,
+          "monthValue": -1083949,
+          "cumulativePrevious": -2827814,
+          "totalValue": -3911763,
+          "costFormula": "8950314-1051"
+        }
+      ],
+      "ledgerSummary": {
+        "realized": {
+          "monthValue": 0,
+          "cumulativePrevious": 6001087.666666666,
+          "totalValue": 6001087.666666666
+        },
+        "unrealized": {
+          "monthValue": -1083949,
+          "cumulativePrevious": -2827814,
+          "totalValue": -3911763
+        }
+      }
     }
   ],
   "ledgerSummary": {
@@ -13382,9 +13424,9 @@
       "totalValue": 6001087.666666666
     },
     "unrealized": {
-      "monthValue": -1393949,
+      "monthValue": -1083949,
       "cumulativePrevious": -2827814,
-      "totalValue": -4221763
+      "totalValue": -3911763
     }
   }
 }
