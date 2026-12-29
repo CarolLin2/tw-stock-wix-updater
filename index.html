@@ -14,7 +14,7 @@
       margin: 0;
       padding: 24px 28px 48px;
     }
-    .container { max-width: 1620px; margin: 0 auto; }
+    .container { max-width: 1560px; margin: 0 auto; }
     h1 { font-size: 26px; font-weight: 500; margin: 0 0 12px 0; letter-spacing: 0.5px; }
     .divider { border: 0; border-top: 1px solid #e0e0e0; margin: 10px 0 14px; }
     .summary-bar {
@@ -32,12 +32,12 @@
       justify-content: space-between;
       align-items: center;
       margin: 16px 0 8px;
-      flex-wrap: nowrap;
-      gap: 12px;
+      flex-wrap: wrap;
+      gap: 10px;
     }
     .section-title { font-size: 18px; font-weight: 500; }
-    .toolbar-right { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; flex-shrink: 0; }
-    .month-picker { font-size: 13px; color: #444; white-space: nowrap; }
+    .toolbar-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .month-picker { font-size: 13px; color: #444; }
     .month-picker select {
       font-size: 13px;
       padding: 5px 8px;
@@ -54,64 +54,57 @@
       font-size: 13px;
       font-family: inherit;
       cursor: pointer;
-      white-space: nowrap;
     }
     .excel-btn:hover { background: #09634a; }
     .excel-btn:disabled { opacity: 0.65; cursor: wait; }
 
-    .table-wrap {
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table {
       width: 100%;
-      overflow-x: auto;
-      display: flex;
-      align-items: flex-start;
-      gap: 18px;
-    }
-    table.tbl-holdings,
-    table.tbl-unrealized,
-    table.tbl-pnl {
       border-collapse: collapse;
       font-size: 13px;
-      flex: 0 0 auto;
+      min-width: 1240px;
     }
-    table.tbl-holdings th, table.tbl-holdings td,
-    table.tbl-unrealized th, table.tbl-unrealized td,
-    table.tbl-pnl th, table.tbl-pnl td {
+    th, td {
       border: 1px solid #666;
       padding: 7px 8px;
       text-align: right;
       white-space: nowrap;
     }
-    table.tbl-holdings th, table.tbl-unrealized th, table.tbl-pnl th {
+    th {
       text-align: center;
       font-weight: 500;
       background: #fff;
       line-height: 1.45;
-      border-top: 2px solid #000;
     }
-    table.tbl-holdings thead tr:first-child th:first-child,
-    table.tbl-holdings tbody tr td:first-child,
-    table.tbl-unrealized thead tr:first-child th:first-child,
-    table.tbl-unrealized tbody tr td:first-child,
-    table.tbl-pnl thead tr:first-child th:first-child,
-    table.tbl-pnl tbody tr td:first-child { border-left: 2px solid #000; }
-    table.tbl-holdings thead tr:first-child th:last-child,
-    table.tbl-holdings tbody tr td:last-child,
-    table.tbl-unrealized thead tr:first-child th:last-child,
-    table.tbl-unrealized tbody tr td:last-child,
-    table.tbl-pnl thead tr:first-child th:last-child,
-    table.tbl-pnl tbody tr td:last-child { border-right: 2px solid #000; }
+    thead tr:first-child th:not(.col-gap) { border-top: 2px solid #000; }
+    tbody tr td:first-child, thead th:first-child { border-left: 2px solid #000; }
+    tbody tr td:last-child, thead tr:first-child th:last-child { border-right: 2px solid #000; }
     .group-left { border-left: 2px solid #000 !important; }
     .group-right { border-right: 2px solid #000 !important; }
-    .row-total td {
+
+    th.col-gap, td.col-gap {
+      width: 18px;
+      min-width: 18px;
+      max-width: 18px;
+      padding: 0 !important;
+      background: #fff !important;
+      border-top: none !important;
+      border-bottom: none !important;
+      border-left: 2px solid #000 !important;
+      border-right: 2px solid #000 !important;
+    }
+    td.col-gap-empty {
+      border-top: none !important;
+      border-bottom: none !important;
+    }
+
+    .row-total td:not(.col-gap) {
       border-top: 1.5px solid #000;
       border-bottom: 2px solid #000;
       font-weight: 500;
     }
-    table.tbl-pnl thead th {
-      height: 58px;
-      vertical-align: middle;
-    }
-    table.tbl-pnl tbody tr:last-child td { border-bottom: 2px solid #000; }
+    .row-total td.summary-side { font-weight: 400; }
 
     .text-left { text-align: left; }
     .text-center { text-align: center; }
@@ -119,6 +112,7 @@
     .pos { color: #111; }
     .change-up { color: #c92a2a; }
     .sub-note { color: #c92a2a; font-size: 12px; display: block; }
+
     .tabs-bar {
       margin-top: 14px;
       background: #f3f3f3;
@@ -656,8 +650,30 @@
             if (Number(h.endingShares ?? 0) > 0) sumEstProfit += Number(h.estimatedProfit || 0);
           });
 
-          const holdingsRowsHtml = holdings.map(h => {
+          const rowsHtml = holdings.map((h, idx) => {
             const perShareSale = (h.salePrice && h.soldShares) ? fmtPrice(h.salePrice / h.soldShares) : '';
+            const costTooltip = h.costFormula ? ` title="公式: =${h.costFormula}"` : '';
+            let rightSideHtml = '';
+            if (idx === 0) {
+              rightSideHtml = `
+                <td class="col-gap"></td>
+                <td class="text-center summary-side">已實現</td>
+                <td class="summary-side ${clsProfit(ledger.realized.monthValue)}">${fmtInt(ledger.realized.monthValue, true)}</td>
+                <td class="summary-side ${clsProfit(ledger.realized.cumulativePrevious)}">${fmtInt(ledger.realized.cumulativePrevious, true)}</td>
+                <td class="summary-side ${clsProfit(ledger.realized.totalValue)}">${fmtInt(ledger.realized.totalValue, true)}</td>
+              `;
+            } else if (idx === 1) {
+              rightSideHtml = `
+                <td class="col-gap"></td>
+                <td class="text-center summary-side" style="border-bottom:2px solid #000;">未實現</td>
+                <td class="summary-side ${clsProfit(ledger.unrealized.monthValue)}" style="border-bottom:2px solid #000;">${fmtInt(ledger.unrealized.monthValue, true)}</td>
+                <td class="summary-side ${clsProfit(ledger.unrealized.cumulativePrevious)}" style="border-bottom:2px solid #000;">${fmtInt(ledger.unrealized.cumulativePrevious, true)}</td>
+                <td class="summary-side ${clsProfit(ledger.unrealized.totalValue)}" style="border-bottom:2px solid #000;">${fmtInt(ledger.unrealized.totalValue, true)}</td>
+              `;
+            } else {
+              rightSideHtml = `<td class="col-gap"></td><td class="col-gap-empty" colspan="4"></td>`;
+            }
+
             return `
               <tr>
                 <td class="text-left">${h.name}(${h.ticker})</td>
@@ -670,20 +686,23 @@
                 <td>${perShareSale}</td>
                 <td>${fmtInt(h.feesTax)}</td>
                 <td class="group-right ${clsProfit(h.realizedProfit)}">${h.realizedProfit !== null && h.realizedProfit !== undefined ? fmtInt(h.realizedProfit, true) : ''}</td>
+                <td${costTooltip}>${fmtInt(h.costTotal, true)}</td>
+                <td>${fmtDec(h.close, 2)}</td>
+                <td class="group-right ${clsProfit(h.estimatedProfit)}">${fmtInt(h.estimatedProfit, true)}</td>
+                ${rightSideHtml}
               </tr>
             `;
           }).join('');
 
-          const unrealizedRowsHtml = holdings.map(h => {
-            const costTooltip = h.costFormula ? ` title="公式: =${h.costFormula}"` : '';
-            return `
-              <tr>
-                <td${costTooltip}>${fmtInt(h.costTotal, true)}</td>
-                <td>${fmtDec(h.close, 2)}</td>
-                <td class="group-right ${clsProfit(h.estimatedProfit)}">${fmtInt(h.estimatedProfit, true)}</td>
-              </tr>
-            `;
-          }).join('');
+          const totalRightSideHtml = holdings.length === 1
+            ? `
+              <td class="col-gap"></td>
+              <td class="text-center summary-side">未實現</td>
+              <td class="summary-side ${clsProfit(ledger.unrealized.monthValue)}">${fmtInt(ledger.unrealized.monthValue, true)}</td>
+              <td class="summary-side ${clsProfit(ledger.unrealized.cumulativePrevious)}">${fmtInt(ledger.unrealized.cumulativePrevious, true)}</td>
+              <td class="summary-side ${clsProfit(ledger.unrealized.totalValue)}">${fmtInt(ledger.unrealized.totalValue, true)}</td>
+            `
+            : `<td class="col-gap"></td><td class="col-gap-empty" colspan="4"></td>`;
 
           const monthOptions = monthList.map(m => {
             const [yy, mm] = m.split('-').map(Number);
@@ -717,13 +736,19 @@
               </div>
             </div>
             <div class="table-wrap">
-              <table class="tbl-holdings">
+              <table>
                 <thead>
                   <tr>
                     <th rowspan="2">股票名稱</th>
                     <th rowspan="2">每股成本<span class="sub-note">(考慮股票股利)</span></th>
                     <th colspan="5" class="group-left group-right">本日股數異動</th>
                     <th colspan="3" class="group-right">本日出售(損)益計算</th>
+                    <th colspan="3" class="group-right">未實現(出售)股票訊息</th>
+                    <th rowspan="2" class="col-gap"></th>
+                    <th rowspan="2">投資損益</th>
+                    <th rowspan="2">本月</th>
+                    <th rowspan="2">累計至<br>上期</th>
+                    <th rowspan="2">合計</th>
                   </tr>
                   <tr>
                     <th class="group-left">期初</th>
@@ -734,61 +759,22 @@
                     <th>售價<br>(每股)</th>
                     <th>手續費+<br>證交稅</th>
                     <th class="group-right">本日出售<br>(損)益</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${holdingsRowsHtml}
-                  <tr class="row-total">
-                    <td class="text-left">合計</td>
-                    <td></td><td class="group-left"></td><td></td><td></td><td></td><td class="group-right"></td>
-                    <td></td><td></td>
-                    <td class="group-right ${clsProfit(sumRealized)}">${fmtInt(sumRealized, true)}</td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <table class="tbl-unrealized">
-                <thead>
-                  <tr>
-                    <th colspan="3" class="group-right">未實現(出售)股票訊息</th>
-                  </tr>
-                  <tr>
                     <th>(未出售股票)<br>成本合計</th>
                     <th>本日收盤價</th>
                     <th class="group-right">預估損益</th>
                   </tr>
                 </thead>
                 <tbody>
-                  ${unrealizedRowsHtml}
+                  ${rowsHtml}
                   <tr class="row-total">
+                    <td class="text-left">合計</td>
+                    <td></td><td class="group-left"></td><td></td><td></td><td></td><td class="group-right"></td>
+                    <td></td><td></td>
+                    <td class="group-right ${clsProfit(sumRealized)}">${fmtInt(sumRealized, true)}</td>
                     <td>${fmtInt(sumCostTotal, true)}</td>
                     <td></td>
                     <td class="group-right ${clsProfit(sumEstProfit)}">${fmtInt(sumEstProfit, true)}</td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <table class="tbl-pnl">
-                <thead>
-                  <tr>
-                    <th rowspan="2">投資損益</th>
-                    <th rowspan="2">本月</th>
-                    <th rowspan="2">累計至<br>上期</th>
-                    <th rowspan="2">合計</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="text-center">已實現</td>
-                    <td class="${clsProfit(ledger.realized.monthValue)}">${fmtInt(ledger.realized.monthValue, true)}</td>
-                    <td class="${clsProfit(ledger.realized.cumulativePrevious)}">${fmtInt(ledger.realized.cumulativePrevious, true)}</td>
-                    <td class="${clsProfit(ledger.realized.totalValue)}">${fmtInt(ledger.realized.totalValue, true)}</td>
-                  </tr>
-                  <tr>
-                    <td class="text-center">未實現</td>
-                    <td class="${clsProfit(ledger.unrealized.monthValue)}">${fmtInt(ledger.unrealized.monthValue, true)}</td>
-                    <td class="${clsProfit(ledger.unrealized.cumulativePrevious)}">${fmtInt(ledger.unrealized.cumulativePrevious, true)}</td>
-                    <td class="${clsProfit(ledger.unrealized.totalValue)}">${fmtInt(ledger.unrealized.totalValue, true)}</td>
+                    ${totalRightSideHtml}
                   </tr>
                 </tbody>
               </table>
