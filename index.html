@@ -94,13 +94,15 @@
       border-left: 2px solid #000 !important;
       border-right: 2px solid #000 !important;
     }
-    td.col-gap-empty {
-      border-top: none !important;
-      border-bottom: none !important;
-    }
+    td.col-gap.col-gap-none,
+    tbody tr td.col-gap-none,
     tbody tr td.summary-empty {
       border: none !important;
       background: transparent !important;
+    }
+    td.col-gap-empty {
+      border-top: none !important;
+      border-bottom: none !important;
     }
 
     .row-total td:not(.col-gap):not(.summary-empty) {
@@ -675,7 +677,7 @@
                 <td class="summary-side ${clsProfit(ledger.unrealized.totalValue)}" style="border-bottom:2px solid #000;">${fmtInt(ledger.unrealized.totalValue, true)}</td>
               `;
             } else {
-              rightSideHtml = `<td class="col-gap"></td><td class="col-gap-empty summary-empty" colspan="4"></td>`;
+              rightSideHtml = `<td class="col-gap col-gap-none"></td><td class="col-gap-empty summary-empty" colspan="4"></td>`;
             }
 
             return `
@@ -706,7 +708,7 @@
               <td class="summary-side ${clsProfit(ledger.unrealized.cumulativePrevious)}">${fmtInt(ledger.unrealized.cumulativePrevious, true)}</td>
               <td class="summary-side ${clsProfit(ledger.unrealized.totalValue)}">${fmtInt(ledger.unrealized.totalValue, true)}</td>
             `
-            : `<td class="col-gap"></td><td class="col-gap-empty summary-empty" colspan="4"></td>`;
+            : `<td class="col-gap col-gap-none"></td><td class="col-gap-empty summary-empty" colspan="4"></td>`;
 
           const monthOptions = monthList.map(m => {
             const [yy, mm] = m.split('-').map(Number);
