@@ -345,11 +345,7 @@ async function fetchTwseStockCloseByDate(ticker, dateStr) {
   return null;
 }
 
-async function fetchOfficialQuotes(targetDateStr, requiredTickers) {
-  if (process.env.VERIFIED_QUOTES_JSON) {
-    return JSON.parse(process.env.VERIFIED_QUOTES_JSON);
-  }
-
+async function fetchOfficialQuotesOnce(targetDateStr, requiredTickers) {
   const result = {
     date: targetDateStr,
     indexClose: null,
@@ -388,6 +384,30 @@ async function fetchOfficialQuotes(targetDateStr, requiredTickers) {
   }
 
   return result;
+}
+
+async function fetchOfficialQuotes(targetDateStr, requiredTickers) {
+  if (process.env.VERIFIED_QUOTES_JSON) {
+    return JSON.parse(process.env.VERIFIED_QUOTES_JSON);
+  }
+
+  const maxRounds = 3;
+  let lastResult = null;
+
+  for (let round = 1; round <= maxRounds; round++) {
+    lastResult = await fetchOfficialQuotesOnce(targetDateStr, requiredTickers);
+    if (lastResult.errors.length === 0) return lastResult;
+
+    if (round < maxRounds) {
+      const waitSec = 20 * round;
+      console.warn(
+        `[WARN] ${targetDateStr} 第 ${round}/${maxRounds} 輪行情尚未齊全 (${lastResult.errors.join(', ')})，${waitSec} 秒後重試...`
+      );
+      await new Promise((r) => setTimeout(r, waitSec * 1000));
+    }
+  }
+
+  return lastResult;
 }
 
 function normalizeHoldingsForDate(dateStr, holdings) {
